@@ -733,7 +733,7 @@
         [-117.98, 33.94]
       ];
       const DEFAULT_CENTER = [-118.16, 33.79];
-      const DEFAULT_ZOOM = 11.1;
+      const DEFAULT_ZOOM = 10.8;
 
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
@@ -894,9 +894,8 @@
     return;
   }
   map.fitBounds(dataBounds, {
-    padding: { top: 45, bottom: 45, left: 20, right: 20 },
-    offset: [-120, 0],
-    maxZoom: 11.8
+    padding: { top: 60, bottom: 70, left: 40, right: 100 },
+    maxZoom: 10.9
   });
 }
 
