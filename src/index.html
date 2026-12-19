@@ -619,17 +619,17 @@
 
           <hr class="lp-divider" />
 
-          <div class="control-row">
+       <div class="control-row">
             <div>
-              <label for="county-select">County</label>
-              <select id="county-select">
-                <option value="ALL">All Counties</option>
+              <label for="tract-select">Tract</label>
+              <select id="tract-select">
+                <option value="ALL">All Tracts</option>
               </select>
             </div>
             <div>
-              <label for="tract-select">Tract</label>
-              <select id="tract-select" disabled>
-                <option value="ALL">All Tracts</option>
+              <label for="bg-select">Block Group</label>
+              <select id="bg-select" disabled>
+                <option value="ALL">All BGs</option>
               </select>
             </div>
           </div>
@@ -782,8 +782,8 @@
       };
 
       const initialStyle = STYLES[params.get("style")] ? params.get("style") : "positron";
-      const initialCountyParam = params.get("county") || "ALL";
       const initialTractParam = params.get("tract") || "ALL";
+      const initialBgParam = params.get("bg") || "ALL";
       const initialTierParam = params.get("tier") || "ALL";
       const initialQueryParam = params.get("q") || "";
       const parsedLat = parseFloat(params.get("lat"));
@@ -803,8 +803,8 @@
       const geocodeInput = document.getElementById("geocode-input");
       const geocodeBtn = document.getElementById("geocode-btn");
       const geocodeStatus = document.getElementById("geocode-status");
-      const countySelect = document.getElementById("county-select");
       const tractSelect = document.getElementById("tract-select");
+      const bgSelect = document.getElementById("bg-select");
       const tierSelect = document.getElementById("tier-select");
       const searchInput = document.getElementById("search-input");
       const resetBtn = document.getElementById("reset-btn");
@@ -950,8 +950,8 @@
         const next = new URLSearchParams();
         if (isEmbed) next.set("embed", "1");
         if (currentStyleKey !== "positron") next.set("style", currentStyleKey);
-        if (countySelect.value && countySelect.value !== "ALL") next.set("county", countySelect.value);
         if (tractSelect.value && tractSelect.value !== "ALL") next.set("tract", tractSelect.value);
+        if (bgSelect.value && bgSelect.value !== "ALL") next.set("bg", bgSelect.value);
         if (tierSelect.value && tierSelect.value !== "ALL") next.set("tier", tierSelect.value);
         const q = searchInput.value.trim();
         if (q) next.set("q", q);
@@ -1515,7 +1515,6 @@
       function buildPopupHtml(p, lngLat) {
         const lines = [
           `<strong>BG ${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</strong>`,
-          `${escapeHtml(p.County || "")}`,
           p.Priority_Tier ? `<strong>Tier:</strong> ${escapeHtml(p.Priority_Tier)}` : null,
           p.Total_Pop != null ? `<strong>Pop:</strong> ${Number(p.Total_Pop).toLocaleString()} | <strong>HH:</strong> ${Number(p.Total_HH || 0).toLocaleString()}` : null,
           p.Median_HH_Income != null ? `<strong>Med Income:</strong> $${Number(p.Median_HH_Income).toLocaleString()}` : null,
@@ -1597,25 +1596,26 @@
         });
       });
 
-      function populateCounties() {
-        const counties = Array.from(new Set(allFeatures.map((f) => f.properties.County).filter(Boolean))).sort();
-        counties.forEach((c) => {
-          const opt = document.createElement("option");
-          opt.value = c; opt.textContent = c;
-          countySelect.appendChild(opt);
-        });
-      }
-
-      function populateTracts(county) {
+      function populateTracts() {
         tractSelect.innerHTML = '<option value="ALL">All Tracts</option>';
-        if (county === "ALL") { tractSelect.disabled = true; return; }
-        const tracts = Array.from(new Set(allFeatures.filter((f) => f.properties.County === county && f.properties.Tract).map((f) => String(f.properties.Tract)))).sort();
+        const tracts = Array.from(new Set(allFeatures.map((f) => f.properties.Tract).filter(Boolean).map(String))).sort();
         tracts.forEach((t) => {
           const opt = document.createElement("option");
           opt.value = t; opt.textContent = t;
           tractSelect.appendChild(opt);
         });
-        tractSelect.disabled = tracts.length === 0;
+      }
+
+      function populateBGs(tract) {
+        bgSelect.innerHTML = '<option value="ALL">All BGs</option>';
+        if (tract === "ALL") { bgSelect.disabled = true; return; }
+        const bgs = Array.from(new Set(allFeatures.filter((f) => String(f.properties.Tract) === tract && f.properties.BG != null).map((f) => String(f.properties.BG)))).sort();
+        bgs.forEach((b) => {
+          const opt = document.createElement("option");
+          opt.value = b; opt.textContent = `BG ${b}`;
+          bgSelect.appendChild(opt);
+        });
+        bgSelect.disabled = bgs.length === 0;
       }
 
       function populateTiers() {
@@ -1714,11 +1714,12 @@
       }
 
       countySelect.addEventListener("change", () => { populateTracts(countySelect.value); applyFilters(true); });
-      tractSelect.addEventListener("change", () => applyFilters(true));
+     tractSelect.addEventListener("change", () => { populateBGs(tractSelect.value); applyFilters(true); });
+      bgSelect.addEventListener("change", () => applyFilters(true));
       tierSelect.addEventListener("change", () => applyFilters(false));
       searchInput.addEventListener("input", () => applyFilters(false));
       resetBtn.addEventListener("click", () => {
-        countySelect.value = "ALL"; populateTracts("ALL"); tierSelect.value = "ALL";
+        tractSelect.value = "ALL"; populateBGs("ALL"); tierSelect.value = "ALL";
         searchInput.value = ""; geocodeInput.value = ""; geocodeStatus.textContent = "";
         if (geocodeMarker) { geocodeMarker.remove(); geocodeMarker = null; }
         activeFeatureId = null; spatialBounds = null;
@@ -1732,10 +1733,10 @@
           if (res.ok) {
             const fc = await res.json();
             allFeatures = fc.features || [];
-            populateCounties();
+            populateTracts();
             populateTiers();
-            if (initialCountyParam !== "ALL") { countySelect.value = initialCountyParam; populateTracts(initialCountyParam); }
-            if (initialTractParam !== "ALL") tractSelect.value = initialTractParam;
+            if (initialTractParam !== "ALL") { tractSelect.value = initialTractParam; populateBGs(initialTractParam); }
+            if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
             if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
             if (initialQueryParam) searchInput.value = initialQueryParam;
           }
