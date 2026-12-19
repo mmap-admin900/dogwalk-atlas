@@ -558,6 +558,8 @@
       const DEFAULT_ZOOM = 11.14;
       const DEFAULT_CITY_COLOR = "#111827";
       const DEFAULT_ZIP_COLOR = "#d93025";
+      const STORAGE_CITY_COLOR_KEY = "dw_cities_color";
+      const STORAGE_ZIP_COLOR_KEY = "dw_zips_color";
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
       const TIER_COLORS = {
@@ -593,6 +595,24 @@
       };
 
       const isHexColor = (v) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
+      function readStoredColor(key) {
+        try {
+          const val = localStorage.getItem(key);
+          return isHexColor(val) ? val.toLowerCase() : null;
+        } catch {
+          return null;
+        }
+      }
+      function writeStoredColor(key, val) {
+        try {
+          localStorage.setItem(key, val.toLowerCase());
+        } catch {}
+      }
+      function clearStoredColor(key) {
+        try {
+          localStorage.removeItem(key);
+        } catch {}
+      }
 
       const initialStyle = STYLES[params.get("style")] ? params.get("style") : "positron";
       const initialTractParam = params.get("tract") || "ALL";
@@ -693,10 +713,16 @@
       let bgsOpacity = 0.55;
       let citiesVisible = true;
       let citiesOpacity = 0.95;
-      let citiesColor = isHexColor(params.get("cCol")) ? params.get("cCol") : DEFAULT_CITY_COLOR;
+      let citiesColor =
+        (isHexColor(params.get("cCol")) && params.get("cCol").toLowerCase()) ||
+        readStoredColor(STORAGE_CITY_COLOR_KEY) ||
+        DEFAULT_CITY_COLOR;
       let zipsVisible = true;
       let zipsOpacity = 0.85;
-      let zipsColor = isHexColor(params.get("zCol")) ? params.get("zCol") : DEFAULT_ZIP_COLOR;
+      let zipsColor =
+        (isHexColor(params.get("zCol")) && params.get("zCol").toLowerCase()) ||
+        readStoredColor(STORAGE_ZIP_COLOR_KEY) ||
+        DEFAULT_ZIP_COLOR;
       let measureVisible = true;
       let measureOpacity = 1;
 
@@ -1175,6 +1201,10 @@
       }
 
       function applyLayerStyles() {
+        if (!map.isStyleLoaded()) {
+          updateLegend();
+          return;
+        }
         const bgVis = bgsVisible ? "visible" : "none";
         ["bg-fill", "bg-outline"].forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", bgVis); });
         if (map.getLayer("bg-fill")) {
@@ -1210,16 +1240,36 @@
         updateLegend();
       }
 
+      function setCitiesColor(nextColor) {
+        if (!isHexColor(nextColor)) return;
+        citiesColor = nextColor.toLowerCase();
+        colorCitiesInput.value = citiesColor;
+        writeStoredColor(STORAGE_CITY_COLOR_KEY, citiesColor);
+        applyLayerStyles();
+        syncUrlState();
+      }
+
+      function setZipsColor(nextColor) {
+        if (!isHexColor(nextColor)) return;
+        zipsColor = nextColor.toLowerCase();
+        colorZipsInput.value = zipsColor;
+        writeStoredColor(STORAGE_ZIP_COLOR_KEY, zipsColor);
+        applyLayerStyles();
+        syncUrlState();
+      }
+
       toggleBgsCb.addEventListener("change", () => { bgsVisible = toggleBgsCb.checked; applyLayerStyles(); });
       opacityBgsSlider.addEventListener("input", () => { bgsOpacity = parseFloat(opacityBgsSlider.value); opacityBgsVal.textContent = `${Math.round(bgsOpacity * 100)}%`; applyLayerStyles(); });
       toggleCitiesCb.addEventListener("change", () => { citiesVisible = toggleCitiesCb.checked; applyLayerStyles(); });
       opacityCitiesSlider.addEventListener("input", () => { citiesOpacity = parseFloat(opacityCitiesSlider.value); opacityCitiesVal.textContent = `${Math.round(citiesOpacity * 100)}%`; applyLayerStyles(); });
-      colorCitiesInput.addEventListener("input", () => { citiesColor = colorCitiesInput.value; applyLayerStyles(); syncUrlState(); });
-      resetColorCitiesBtn.addEventListener("click", () => { citiesColor = DEFAULT_CITY_COLOR; colorCitiesInput.value = citiesColor; applyLayerStyles(); syncUrlState(); });
+      colorCitiesInput.addEventListener("input", () => setCitiesColor(colorCitiesInput.value));
+      colorCitiesInput.addEventListener("change", () => setCitiesColor(colorCitiesInput.value));
+      resetColorCitiesBtn.addEventListener("click", () => { clearStoredColor(STORAGE_CITY_COLOR_KEY); setCitiesColor(DEFAULT_CITY_COLOR); });
       toggleZipsCb.addEventListener("change", () => { zipsVisible = toggleZipsCb.checked; applyLayerStyles(); });
       opacityZipsSlider.addEventListener("input", () => { zipsOpacity = parseFloat(opacityZipsSlider.value); opacityZipsVal.textContent = `${Math.round(zipsOpacity * 100)}%`; applyLayerStyles(); });
-      colorZipsInput.addEventListener("input", () => { zipsColor = colorZipsInput.value; applyLayerStyles(); syncUrlState(); });
-      resetColorZipsBtn.addEventListener("click", () => { zipsColor = DEFAULT_ZIP_COLOR; colorZipsInput.value = zipsColor; applyLayerStyles(); syncUrlState(); });
+      colorZipsInput.addEventListener("input", () => setZipsColor(colorZipsInput.value));
+      colorZipsInput.addEventListener("change", () => setZipsColor(colorZipsInput.value));
+      resetColorZipsBtn.addEventListener("click", () => { clearStoredColor(STORAGE_ZIP_COLOR_KEY); setZipsColor(DEFAULT_ZIP_COLOR); });
       toggleMeasureCb.addEventListener("change", () => { measureVisible = toggleMeasureCb.checked; applyLayerStyles(); });
       opacityMeasureSlider.addEventListener("input", () => { measureOpacity = parseFloat(opacityMeasureSlider.value); opacityMeasureVal.textContent = `${Math.round(measureOpacity * 100)}%`; applyLayerStyles(); });
 
@@ -1418,7 +1468,12 @@
           currentStyleKey = btn.dataset.style;
           styleButtons.forEach((b) => b.classList.toggle("active", b === btn));
           map.setStyle(STYLES[currentStyleKey], { diff: false });
-          map.once("style.load", () => { addDataLayers(); syncUrlState(); });
+          map.once("style.load", () => {
+            addDataLayers();
+            if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
+            if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
+            syncUrlState();
+          });
         });
       });
 
@@ -1529,6 +1584,12 @@
         searchInput.value = ""; geocodeInput.value = ""; geocodeStatus.textContent = "";
         if (geocodeMarker) { geocodeMarker.remove(); geocodeMarker = null; }
         activeFeatureId = null; spatialBounds = null;
+        clearStoredColor(STORAGE_CITY_COLOR_KEY);
+        clearStoredColor(STORAGE_ZIP_COLOR_KEY);
+        citiesColor = DEFAULT_CITY_COLOR;
+        zipsColor = DEFAULT_ZIP_COLOR;
+        colorCitiesInput.value = citiesColor;
+        colorZipsInput.value = zipsColor;
         applyFilters(false); fitToAllData();
       });
 
