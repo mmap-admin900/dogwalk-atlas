@@ -298,7 +298,7 @@
     .legend-row { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
     .legend-swatch-poly { width: 14px; height: 12px; border-radius: 2px; border: 1px solid #374151; flex-shrink: 0; }
     .legend-swatch-city { width: 14px; height: 0; border-top: 2.5px solid #111827; flex-shrink: 0; }
-    .legend-swatch-zip { width: 14px; height: 0; border-top: 2px dashed #475569; flex-shrink: 0; }
+    .legend-swatch-zip { width: 14px; height: 0; border-top: 2.5px dashed #d93025; flex-shrink: 0; }
     .legend-swatch-line { width: 14px; height: 0; border-top: 2.5px dashed #d93025; flex-shrink: 0; }
     .legend-swatch-radius { width: 14px; height: 14px; border-radius: 50%; background: rgba(0, 85, 204, 0.16); border: 1.5px dashed var(--primary); flex-shrink: 0; }
 
@@ -490,7 +490,7 @@
             <div class="lp-color-row">
               <span>Line Color</span>
               <div class="lp-color-controls">
-                <input type="color" id="color-zips" value="#475569" aria-label="ZIP code line color" />
+                <input type="color" id="color-zips" value="#d93025" aria-label="ZIP code line color" />
                 <button type="button" class="lp-color-reset" id="reset-color-zips">Reset</button>
               </div>
             </div>
@@ -1192,14 +1192,10 @@
         }
 
         const zVis = zipsVisible ? "visible" : "none";
-        ["zips-outline", "zips-label"].forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", zVis); });
         if (map.getLayer("zips-outline")) {
+          map.setLayoutProperty("zips-outline", "visibility", zVis);
           map.setPaintProperty("zips-outline", "line-color", zipsColor);
           map.setPaintProperty("zips-outline", "line-opacity", Number(zipsOpacity));
-        }
-        if (map.getLayer("zips-label")) {
-          map.setPaintProperty("zips-label", "text-color", zipsColor);
-          map.setPaintProperty("zips-label", "text-opacity", Number(zipsOpacity));
         }
 
         const mVis = measureVisible ? "visible" : "none";
@@ -1398,32 +1394,13 @@
         }
 
         if (!map.getSource("zips")) {
-  map.addSource("zips", { type: "geojson", data: zipsFC });
-  map.addLayer({
-    id: "zips-outline",
-    type: "line",
-    source: "zips",
-    layout: { visibility: zipsVisible ? "visible" : "none" },
-    paint: {
-      "line-color": zipsColor,
-      "line-width": 2.5,
-      "line-dasharray": [4, 2],
-      "line-opacity": Number(zipsOpacity)
-    }
-  });
-} else {
-  map.getSource("zips").setData(zipsFC);
-}
+          map.addSource("zips", { type: "geojson", data: zipsFC });
           map.addLayer({
-            id: "zips-label",
-            type: "symbol",
+            id: "zips-outline",
+            type: "line",
             source: "zips",
-            layout: {
-              visibility: zipsVisible ? "visible" : "none",
-              "text-field": ["coalesce", ["get", "ZCTA5CE20"], ["get", "ZIP"], ["get", "ZCTA"], ["get", "name"], ""],
-              "text-size": 12
-            },
-            paint: { "text-color": zipsColor, "text-halo-color": "#ffffff", "text-halo-width": 1.5, "text-opacity": Number(zipsOpacity) }
+            layout: { visibility: zipsVisible ? "visible" : "none" },
+            paint: { "line-color": zipsColor, "line-width": 2.5, "line-dasharray": [4, 2], "line-opacity": Number(zipsOpacity) }
           });
         } else {
           map.getSource("zips").setData(zipsFC);
@@ -1638,6 +1615,8 @@
 
         applyFilters(false);
         addDataLayers();
+        if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
+        if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
         if (!hasUrlCamera) fitToAllData();
         syncEnabled = true;
         syncUrlState();
