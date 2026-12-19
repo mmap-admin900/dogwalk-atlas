@@ -557,7 +557,7 @@
       const DEFAULT_CENTER = [-118.14, 33.79];
       const DEFAULT_ZOOM = 11.14;
       const DEFAULT_CITY_COLOR = "#111827";
-      const DEFAULT_ZIP_COLOR = "#475569";
+      const DEFAULT_ZIP_COLOR = "#d93025";
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
       const TIER_COLORS = {
@@ -1404,7 +1404,7 @@
             type: "line",
             source: "zips",
             layout: { visibility: zipsVisible ? "visible" : "none" },
-            paint: { "line-color": zipsColor, "line-width": 2, "line-dasharray": [4, 3], "line-opacity": Number(zipsOpacity) }
+            paint: { "line-color": zipsColor, "line-width": 2.5, "line-dasharray": [4, 2], "line-opacity": Number(zipsOpacity) }
           });
           map.addLayer({
             id: "zips-label",
