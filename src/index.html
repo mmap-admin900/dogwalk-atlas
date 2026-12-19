@@ -619,7 +619,7 @@
 
           <hr class="lp-divider" />
 
-       <div class="control-row">
+          <div class="control-row">
             <div>
               <label for="tract-select">Tract</label>
               <select id="tract-select">
@@ -676,7 +676,7 @@
             <button id="layers-close-btn" type="button" title="Close">&times;</button>
           </div>
           <div class="lp-item">
-            <label><input type="checkbox" id="toggle-bgs" checked /> Block Groups (ACS 2024)</label>
+            <label><input type="checkbox" id="toggle-bgs" checked /> Block Groups (Live Sheet)</label>
             <div class="lp-slider-row">
               <span>Opacity</span>
               <input type="range" id="opacity-bgs" min="0" max="1" step="0.05" value="0.55" />
@@ -749,6 +749,9 @@
       ];
       const DEFAULT_CENTER = [-118.16, 33.785];
       const DEFAULT_ZOOM = 11.7;
+
+      // Live published Google Sheets CSV URL (Model_BG_Outputs)
+      const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
       const TIER_COLORS = {
         "Very High (VH)": "#1d4ed8",
@@ -1257,7 +1260,7 @@
         const placemarks = currentFiltered.map((f) => {
           const p = f.properties || {};
           const b = getFeatureBounds(f).getCenter();
-          return `    <Placemark><name>${esc("BG " + (p.BG || "") + " / Tract " + (p.Tract || ""))}</name><description>${esc(p.Priority_Tier || "")}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
+          return `    <Placemark><name>${esc((p.BG || "") + " / Tract " + (p.Tract || ""))}</name><description>${esc(p.Priority_Tier || "")}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
         }).join("\n");
         triggerDownload(`service-area-${currentFiltered.length}.kml`, `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>Service Area Export</name>\n${placemarks}\n  </Document>\n</kml>`, "application/vnd.google-earth.kml+xml");
       });
@@ -1514,12 +1517,13 @@
 
       function buildPopupHtml(p, lngLat) {
         const lines = [
-          `<strong>BG ${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</strong>`,
+          `<strong>${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</strong>`,
           p.Priority_Tier ? `<strong>Tier:</strong> ${escapeHtml(p.Priority_Tier)}` : null,
-          p.Total_Pop != null ? `<strong>Pop:</strong> ${Number(p.Total_Pop).toLocaleString()} | <strong>HH:</strong> ${Number(p.Total_HH || 0).toLocaleString()}` : null,
-          p.Median_HH_Income != null ? `<strong>Med Income:</strong> $${Number(p.Median_HH_Income).toLocaleString()}` : null,
-          p.Demand_LQ != null ? `<strong>Demand LQ:</strong> ${Number(p.Demand_LQ).toFixed(2)}` : null,
-          p.CT_Pct_Disability != null ? `<strong>Tract Disability:</strong> ${Number(p.CT_Pct_Disability).toFixed(1)}%` : null,
+          p.Total_HH ? `<strong>Total HH:</strong> ${escapeHtml(p.Total_HH)}` : null,
+          p.Estimated_Dog_HHs ? `<strong>Est. Dog HHs:</strong> ${escapeHtml(p.Estimated_Dog_HHs)}` : null,
+          p.Est_100k_Plus_Dog_HHs ? `<strong>Est. $100K+ Dog HHs:</strong> ${escapeHtml(p.Est_100k_Plus_Dog_HHs)}` : null,
+          p.Demand_LQ ? `<strong>Demand LQ:</strong> ${escapeHtml(p.Demand_LQ)}` : null,
+          p.CT_Pct_Disability ? `<strong>Tract Disability:</strong> ${escapeHtml(p.CT_Pct_Disability)}%` : null,
           lngLat ? `<a href="#" onclick="window.__dwZoomTo(${lngLat.lng}, ${lngLat.lat}); return false;" style="display:inline-block;margin-top:4px;color:#0055cc;font-weight:600;text-decoration:none;">Zoom in &rarr;</a>` : null
         ].filter(Boolean);
         return lines.join("<br>");
@@ -1612,15 +1616,17 @@
         const bgs = Array.from(new Set(allFeatures.filter((f) => String(f.properties.Tract) === tract && f.properties.BG != null).map((f) => String(f.properties.BG)))).sort();
         bgs.forEach((b) => {
           const opt = document.createElement("option");
-          opt.value = b; opt.textContent = `BG ${b}`;
+          opt.value = b; opt.textContent = b;
           bgSelect.appendChild(opt);
         });
         bgSelect.disabled = bgs.length === 0;
       }
 
       function populateTiers() {
-        const tiers = Array.from(new Set(allFeatures.map((f) => f.properties.Priority_Tier).filter(Boolean))).sort();
-        tiers.forEach((t) => {
+        const order = ["Very High (VH)", "High (H)", "Moderate (Mod)", "Low", "Very Low (VL)"];
+        const present = new Set(allFeatures.map((f) => f.properties.Priority_Tier).filter(Boolean));
+        tierSelect.innerHTML = '<option value="ALL">All Tiers</option>';
+        order.filter((t) => present.has(t)).forEach((t) => {
           const opt = document.createElement("option");
           opt.value = t; opt.textContent = t;
           tierSelect.appendChild(opt);
@@ -1647,18 +1653,18 @@
       }
 
       function applyFilters(fitMapBounds) {
-        const selCounty = countySelect.value;
         const selTract = tractSelect.value;
+        const selBg = bgSelect.value;
         const selTier = tierSelect.value;
         const query = searchInput.value.trim().toLowerCase();
 
         currentFiltered = allFeatures.filter((f) => {
           const p = f.properties || {};
-          if (selCounty !== "ALL" && p.County !== selCounty) return false;
           if (selTract !== "ALL" && String(p.Tract) !== selTract) return false;
+          if (selBg !== "ALL" && String(p.BG) !== selBg) return false;
           if (selTier !== "ALL" && p.Priority_Tier !== selTier) return false;
           if (query) {
-            const hay = [p.GEO_ID, p.BG, p.Tract, p.County, p.Priority_Tier].filter(Boolean).join(" ").toLowerCase();
+            const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier].filter(Boolean).join(" ").toLowerCase();
             if (!hay.includes(query)) return false;
           }
           if (spatialBounds) {
@@ -1683,7 +1689,7 @@
         if (!currentFiltered.length) {
           const li = document.createElement("li");
           li.className = "empty-msg";
-          li.textContent = allFeatures.length ? "No matching block groups." : "Basemap ready — add data/blockgroups.geojson to load Block Groups.";
+          li.textContent = allFeatures.length ? "No matching block groups." : "Loading live Block Group data...";
           directoryList.appendChild(li);
         } else {
           currentFiltered.forEach((f) => {
@@ -1693,16 +1699,16 @@
             li.className = "dir-item" + (fid === activeFeatureId ? " active" : "");
             li.dataset.id = fid;
             li.innerHTML = `
-              <div class="dir-name">BG ${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div>
-              <div class="dir-addr">${escapeHtml(p.County || "")}${p.Priority_Tier ? " &middot; " + escapeHtml(p.Priority_Tier) : ""}</div>
-              <div class="dir-meta">Pop: ${escapeHtml(p.Total_Pop ?? "—")} &middot; HH: ${escapeHtml(p.Total_HH ?? "—")}</div>
+              <div class="dir-name">${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div>
+              <div class="dir-addr">${escapeHtml(p.Priority_Tier || "")}</div>
+              <div class="dir-meta">HH: ${escapeHtml(p.Total_HH || "—")} &middot; Est. Dog HHs: ${escapeHtml(p.Estimated_Dog_HHs || "—")}</div>
             `;
             li.addEventListener("click", () => focusFeature(f));
             directoryList.appendChild(li);
           });
         }
 
-        statusCount.textContent = allFeatures.length ? `${allFeatures.length} block groups` : "Basemap live (no data file yet)";
+        statusCount.textContent = allFeatures.length ? `${allFeatures.length} block groups (live)` : "Loading...";
         matchSummary.textContent = `${currentFiltered.length} of ${allFeatures.length} shown`;
 
         if (fitMapBounds && currentFiltered.length) {
@@ -1713,8 +1719,7 @@
         syncUrlState();
       }
 
-      countySelect.addEventListener("change", () => { populateTracts(countySelect.value); applyFilters(true); });
-     tractSelect.addEventListener("change", () => { populateBGs(tractSelect.value); applyFilters(true); });
+      tractSelect.addEventListener("change", () => { populateBGs(tractSelect.value); applyFilters(true); });
       bgSelect.addEventListener("change", () => applyFilters(true));
       tierSelect.addEventListener("change", () => applyFilters(false));
       searchInput.addEventListener("input", () => applyFilters(false));
@@ -1726,9 +1731,6 @@
         applyFilters(false);
         map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
       });
-
-
-const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
       function parseCSV(text) {
         const rows = [];
@@ -1769,13 +1771,11 @@ const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlm
           const [geomFC, csvText] = await Promise.all([geomRes.json(), csvRes.text()]);
           const sheetRows = parseCSV(csvText);
 
-          // Index sheet rows by GEO_ID
           const dataById = {};
           sheetRows.forEach((r) => {
             if (r.GEO_ID) dataById[r.GEO_ID] = r;
           });
 
-          // Inner join geometry to live sheet rows
           allFeatures = (geomFC.features || [])
             .map((f) => {
               const id = (f.properties && (f.properties.GEOIDFQ || f.properties.GEO_ID)) || "";
@@ -1787,10 +1787,7 @@ const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlm
 
           populateTracts();
           populateTiers();
-          if (initialTractParam !== "ALL") {
-            tractSelect.value = initialTractParam;
-            populateBGs(initialTractParam);
-          }
+          if (initialTractParam !== "ALL") { tractSelect.value = initialTractParam; populateBGs(initialTractParam); }
           if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
           if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
           if (initialQueryParam) searchInput.value = initialQueryParam;
