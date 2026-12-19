@@ -243,12 +243,6 @@
       background: var(--primary) !important;
       color: #fff !important;
     }
-    .maplibregl-ctrl-measure.active:hover,
-    .maplibregl-ctrl-boxselect.active:hover,
-    .maplibregl-ctrl-layers.active:hover,
-    .maplibregl-ctrl-contextzoom.active:hover {
-      background: var(--primary-hover) !important;
-    }
 
     /* Share Toast */
     #share-toast {
@@ -367,7 +361,6 @@
       line-height: 1;
       padding: 0 2px;
     }
-    #layers-close-btn:hover { color: var(--text); }
     .lp-item { display: flex; flex-direction: column; gap: 4px; }
     .lp-item label {
       display: flex;
@@ -393,10 +386,10 @@
       right: 10px;
       bottom: 162px;
       z-index: 4;
-      min-width: 155px;
-      max-width: 205px;
+      min-width: 170px;
+      max-width: 230px;
       padding: 8px 10px;
-      background: rgba(255, 255, 255, 0.95);
+      background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
       box-shadow: var(--shadow);
@@ -408,8 +401,9 @@
       font-weight: 700;
       margin-bottom: 6px;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       color: var(--text-muted);
+      line-height: 1.3;
     }
     .legend-row {
       display: flex;
@@ -493,7 +487,6 @@
       font-size: 11px;
       font-weight: 600;
     }
-    #spatial-chip button:hover { background: rgba(255, 255, 255, 0.4); }
 
     /* Overview / Minimap */
     .minimap-wrapper {
@@ -537,13 +530,7 @@
       stroke-linecap: round;
       stroke-linejoin: round;
     }
-    #minimap-toggle:hover { background: #fff; }
-    .minimap-wrapper.collapsed #minimap-toggle {
-      border-left: none;
-      border-bottom: none;
-      width: 26px;
-      height: 26px;
-    }
+    .minimap-wrapper.collapsed #minimap-toggle { border-left: none; border-bottom: none; width: 26px; height: 26px; }
 
     .maplibregl-ctrl-bottom-left {
       bottom: 30px !important;
@@ -566,19 +553,9 @@
       #map-legend { bottom: 130px; right: 10px; }
       #coord-readout { font-size: 10px; }
     }
-    body.embed-mode header h1 { font-size: 14px; }
-
     @media print {
-      #toggle-sidebar-btn,
-      .export-group,
-      aside#sidebar,
-      .style-switcher,
-      #layers-panel,
-      #measure-panel,
-      #spatial-chip,
-      #share-toast,
-      .minimap-wrapper,
-      .maplibregl-ctrl-top-left {
+      #toggle-sidebar-btn, .export-group, aside#sidebar, .style-switcher, #layers-panel,
+      #measure-panel, #spatial-chip, #share-toast, .minimap-wrapper, .maplibregl-ctrl-top-left {
         display: none !important;
       }
       header { background: #fff; border-bottom: 2px solid #111; }
@@ -639,6 +616,15 @@
               <label for="tier-select">Priority Tier</label>
               <select id="tier-select">
                 <option value="ALL">All Tiers</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div>
+              <label for="field-select">Map Field (Shading)</label>
+              <select id="field-select">
+                <option value="Priority_Tier">Priority_Tier</option>
               </select>
             </div>
           </div>
@@ -723,7 +709,7 @@
         </div>
 
         <div id="map-legend" aria-label="Map legend">
-          <h4>Legend</h4>
+          <h4 id="legend-title">Legend: Priority_Tier</h4>
           <div id="legend-body"></div>
         </div>
 
@@ -742,15 +728,13 @@
       const params = new URLSearchParams(window.location.search);
       const isEmbed = params.get("embed") === "1";
 
-      // Tight buffer around Long Beach / Signal Hill / Seal Beach [west, south, east, north]
       const SERVICE_BOUNDS = [
-        [-118.30, 33.70],
-        [-118.02, 33.90]
+        [-118.36, 33.66],
+        [-117.98, 33.94]
       ];
-      const DEFAULT_CENTER = [-118.16, 33.785];
-      const DEFAULT_ZOOM = 11.7;
+      const DEFAULT_CENTER = [-118.16, 33.79];
+      const DEFAULT_ZOOM = 11.1;
 
-      // Live published Google Sheets CSV URL (Model_BG_Outputs)
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
       const TIER_COLORS = {
@@ -760,6 +744,7 @@
         "Low": "#f59e0b",
         "Very Low (VL)": "#9ca3af"
       };
+      const NUMERIC_RAMP = ["#dbeafe", "#93c5fd", "#3b82f6", "#1d4ed8", "#1e3a8a"];
 
       const ICONS = {
         zoomIn: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>`,
@@ -788,6 +773,7 @@
       const initialTractParam = params.get("tract") || "ALL";
       const initialBgParam = params.get("bg") || "ALL";
       const initialTierParam = params.get("tier") || "ALL";
+      const initialFieldParam = params.get("field") || "Priority_Tier";
       const initialQueryParam = params.get("q") || "";
       const parsedLat = parseFloat(params.get("lat"));
       const parsedLng = parseFloat(params.get("lng"));
@@ -798,8 +784,11 @@
         Number.isFinite(parsedZoom);
 
       let currentStyleKey = initialStyle;
+      let activeField = initialFieldParam;
+      let activeFieldBreaks = null;
       let syncEnabled = false;
       let terrainEnabled = false;
+      let dataBounds = null;
 
       const sidebar = document.getElementById("sidebar");
       const toggleBtn = document.getElementById("toggle-sidebar-btn");
@@ -809,6 +798,7 @@
       const tractSelect = document.getElementById("tract-select");
       const bgSelect = document.getElementById("bg-select");
       const tierSelect = document.getElementById("tier-select");
+      const fieldSelect = document.getElementById("field-select");
       const searchInput = document.getElementById("search-input");
       const resetBtn = document.getElementById("reset-btn");
       const directoryList = document.getElementById("directory-list");
@@ -840,6 +830,7 @@
       const toggleMeasureCb = document.getElementById("toggle-measure");
       const opacityMeasureSlider = document.getElementById("opacity-measure");
       const opacityMeasureVal = document.getElementById("opacity-measure-val");
+      const legendTitle = document.getElementById("legend-title");
       const legendBody = document.getElementById("legend-body");
       const coordReadout = document.getElementById("coord-readout");
       const selectBoxOverlay = document.getElementById("select-box-overlay");
@@ -874,6 +865,17 @@
         return (p && (p.GEO_ID || p.GEOID || p.id)) || "";
       }
 
+      function parseNumeric(val) {
+        if (val === null || val === undefined || val === "") return NaN;
+        const cleaned = String(val).replace(/[$,%]/g, "").replace(/,/g, "").trim();
+        if (cleaned === "") return NaN;
+        return Number(cleaned);
+      }
+
+      function formatFieldLabel(name) {
+        return String(name || "").replace(/_/g, " ");
+      }
+
       function getFeatureBounds(feature) {
         const bounds = new maplibregl.LngLatBounds();
         const geom = feature.geometry;
@@ -884,6 +886,14 @@
         };
         walk(geom.coordinates);
         return bounds;
+      }
+
+      function fitToAllData() {
+        if (!dataBounds || dataBounds.isEmpty()) {
+          map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+          return;
+        }
+        map.fitBounds(dataBounds, { padding: { top: 45, bottom: 45, left: 30, right: 45 }, maxZoom: 12.5 });
       }
 
       function showToast(msg) {
@@ -898,7 +908,7 @@
         style: STYLES[currentStyleKey],
         center: hasUrlCamera ? [parsedLng, parsedLat] : DEFAULT_CENTER,
         zoom: hasUrlCamera ? parsedZoom : DEFAULT_ZOOM,
-        minZoom: 10,
+        minZoom: 9.5,
         maxZoom: 18,
         maxBounds: SERVICE_BOUNDS,
         preserveDrawingBuffer: true
@@ -956,6 +966,7 @@
         if (tractSelect.value && tractSelect.value !== "ALL") next.set("tract", tractSelect.value);
         if (bgSelect.value && bgSelect.value !== "ALL") next.set("bg", bgSelect.value);
         if (tierSelect.value && tierSelect.value !== "ALL") next.set("tier", tierSelect.value);
+        if (activeField && activeField !== "Priority_Tier") next.set("field", activeField);
         const q = searchInput.value.trim();
         if (q) next.set("q", q);
         const c = map.getCenter();
@@ -1083,13 +1094,13 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "maplibregl-ctrl-icon-btn";
-          btn.title = "Reset view to service area";
+          btn.title = "Zoom to full service area";
           btn.innerHTML = ICONS.home;
           btn.addEventListener("click", () => {
             if (activePopup) { activePopup.remove(); activePopup = null; }
             activeFeatureId = null;
             document.querySelectorAll(".dir-item.active").forEach((el) => el.classList.remove("active"));
-            map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+            fitToAllData();
           });
           this._container.appendChild(btn);
           return this._container;
@@ -1260,7 +1271,7 @@
         const placemarks = currentFiltered.map((f) => {
           const p = f.properties || {};
           const b = getFeatureBounds(f).getCenter();
-          return `    <Placemark><name>${esc((p.BG || "") + " / Tract " + (p.Tract || ""))}</name><description>${esc(p.Priority_Tier || "")}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
+          return `    <Placemark><name>${esc((p.BG || "") + " / Tract " + (p.Tract || ""))}</name><description>${esc(p[activeField] || "")}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
         }).join("\n");
         triggerDownload(`service-area-${currentFiltered.length}.kml`, `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>Service Area Export</name>\n${placemarks}\n  </Document>\n</kml>`, "application/vnd.google-earth.kml+xml");
       });
@@ -1319,12 +1330,86 @@
         if (!collapsed) setTimeout(() => { minimap.resize(); updateMinimapRect(); }, 50);
       });
 
+      function computeFillExpression() {
+        if (activeField === "Priority_Tier") {
+          activeFieldBreaks = null;
+          return [
+            "match", ["get", "Priority_Tier"],
+            "Very High (VH)", "#1d4ed8",
+            "High (H)", "#0ea5e9",
+            "Moderate (Mod)", "#10b981",
+            "Low", "#f59e0b",
+            "Very Low (VL)", "#9ca3af",
+            "#d1d5db"
+          ];
+        }
+
+        const vals = allFeatures
+          .map((f) => parseNumeric(f.properties[activeField]))
+          .filter((n) => Number.isFinite(n))
+          .sort((a, b) => a - b);
+
+        if (!vals.length) {
+          activeFieldBreaks = null;
+          return "#60a5fa";
+        }
+
+        const min = vals[0];
+        const max = vals[vals.length - 1];
+        if (min === max) {
+          activeFieldBreaks = [min, max];
+          return NUMERIC_RAMP[2];
+        }
+
+        const step = (max - min) / 5;
+        const b1 = min + step;
+        const b2 = min + step * 2;
+        const b3 = min + step * 3;
+        const b4 = min + step * 4;
+        activeFieldBreaks = [min, b1, b2, b3, b4, max];
+
+        return [
+          "case",
+          ["has", "__numVal"],
+          [
+            "step", ["get", "__numVal"],
+            NUMERIC_RAMP[0],
+            b1, NUMERIC_RAMP[1],
+            b2, NUMERIC_RAMP[2],
+            b3, NUMERIC_RAMP[3],
+            b4, NUMERIC_RAMP[4]
+          ],
+          "#e5e7eb"
+        ];
+      }
+
+      function attachNumericValues() {
+        if (activeField === "Priority_Tier") return;
+        allFeatures.forEach((f) => {
+          const n = parseNumeric(f.properties[activeField]);
+          if (Number.isFinite(n)) f.properties.__numVal = n;
+          else delete f.properties.__numVal;
+        });
+      }
+
       function updateLegend() {
+        legendTitle.textContent = `Field: ${formatFieldLabel(activeField)}`;
         const rows = [];
         if (bgsVisible) {
-          Object.entries(TIER_COLORS).forEach(([label, color]) => {
-            rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:${color};opacity:${bgsOpacity};"></span><span>${label}</span></div>`);
-          });
+          if (activeField === "Priority_Tier") {
+            Object.entries(TIER_COLORS).forEach(([label, color]) => {
+              rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:${color};opacity:${bgsOpacity};"></span><span>${label}</span></div>`);
+            });
+          } else if (activeFieldBreaks && activeFieldBreaks.length === 6) {
+            for (let i = 0; i < 5; i++) {
+              const lo = activeFieldBreaks[i];
+              const hi = activeFieldBreaks[i + 1];
+              const fmt = (n) => (Math.abs(n) >= 100 ? n.toFixed(0) : n.toFixed(2));
+              rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:${NUMERIC_RAMP[i]};opacity:${bgsOpacity};"></span><span>${fmt(lo)} – ${fmt(hi)}</span></div>`);
+            }
+          } else {
+            rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:#60a5fa;opacity:${bgsOpacity};"></span><span>${formatFieldLabel(activeField)}</span></div>`);
+          }
         }
         if (measureVisible && measurePoints.length >= 2) rows.push(`<div class="legend-row"><span class="legend-swatch-line"></span><span>Distance Line</span></div>`);
         if (measureVisible && radiusCenter && measureRadiusMiles > 0) rows.push(`<div class="legend-row"><span class="legend-swatch-radius"></span><span>Radius (${measureRadiusMiles} mi)</span></div>`);
@@ -1335,7 +1420,11 @@
       function applyLayerStyles() {
         const vis = bgsVisible ? "visible" : "none";
         ["bg-fill", "bg-outline"].forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis); });
-        if (map.getLayer("bg-fill")) map.setPaintProperty("bg-fill", "fill-opacity", bgsOpacity);
+        if (map.getLayer("bg-fill")) {
+          attachNumericValues();
+          map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
+          map.setPaintProperty("bg-fill", "fill-opacity", bgsOpacity);
+        }
         if (map.getLayer("bg-outline")) map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, bgsOpacity + 0.25));
 
         const mVis = measureVisible ? "visible" : "none";
@@ -1516,9 +1605,11 @@
       };
 
       function buildPopupHtml(p, lngLat) {
+        const activeVal = p[activeField] != null ? `<strong>${escapeHtml(formatFieldLabel(activeField))}:</strong> ${escapeHtml(p[activeField])}` : null;
         const lines = [
           `<strong>${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</strong>`,
-          p.Priority_Tier ? `<strong>Tier:</strong> ${escapeHtml(p.Priority_Tier)}` : null,
+          activeField !== "Priority_Tier" && activeVal ? activeVal : null,
+          p.Priority_Tier ? `<strong>Priority Tier:</strong> ${escapeHtml(p.Priority_Tier)}` : null,
           p.Total_HH ? `<strong>Total HH:</strong> ${escapeHtml(p.Total_HH)}` : null,
           p.Estimated_Dog_HHs ? `<strong>Est. Dog HHs:</strong> ${escapeHtml(p.Estimated_Dog_HHs)}` : null,
           p.Est_100k_Plus_Dog_HHs ? `<strong>Est. $100K+ Dog HHs:</strong> ${escapeHtml(p.Est_100k_Plus_Dog_HHs)}` : null,
@@ -1555,6 +1646,8 @@
           updateMeasureLayers();
         }
 
+        attachNumericValues();
+
         if (!map.getSource("blockgroups")) {
           map.addSource("blockgroups", { type: "geojson", data: { type: "FeatureCollection", features: currentFiltered } });
           map.addLayer({
@@ -1562,15 +1655,7 @@
             type: "fill",
             source: "blockgroups",
             paint: {
-              "fill-color": [
-                "match", ["get", "Priority_Tier"],
-                "Very High (VH)", "#1d4ed8",
-                "High (H)", "#0ea5e9",
-                "Moderate (Mod)", "#10b981",
-                "Low", "#f59e0b",
-                "Very Low (VL)", "#9ca3af",
-                "#3b82f6"
-              ],
+              "fill-color": computeFillExpression(),
               "fill-opacity": bgsOpacity
             }
           });
@@ -1633,6 +1718,21 @@
         });
       }
 
+      function populateFieldSelect(headers) {
+        const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal"]);
+        const fields = headers.filter((h) => h && !skip.has(h));
+        fieldSelect.innerHTML = "";
+        fields.forEach((f) => {
+          const opt = document.createElement("option");
+          opt.value = f;
+          opt.textContent = formatFieldLabel(f);
+          fieldSelect.appendChild(opt);
+        });
+        if (fields.includes(activeField)) fieldSelect.value = activeField;
+        else if (fields.includes("Priority_Tier")) { activeField = "Priority_Tier"; fieldSelect.value = "Priority_Tier"; }
+        else if (fields.length) { activeField = fields[0]; fieldSelect.value = activeField; }
+      }
+
       function highlightSidebarItem(id, scrollIntoView) {
         activeFeatureId = id;
         directoryList.querySelectorAll(".dir-item").forEach((el) => {
@@ -1658,13 +1758,15 @@
         const selTier = tierSelect.value;
         const query = searchInput.value.trim().toLowerCase();
 
+        attachNumericValues();
+
         currentFiltered = allFeatures.filter((f) => {
           const p = f.properties || {};
           if (selTract !== "ALL" && String(p.Tract) !== selTract) return false;
           if (selBg !== "ALL" && String(p.BG) !== selBg) return false;
           if (selTier !== "ALL" && p.Priority_Tier !== selTier) return false;
           if (query) {
-            const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier].filter(Boolean).join(" ").toLowerCase();
+            const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier, p[activeField]].filter(Boolean).join(" ").toLowerCase();
             if (!hay.includes(query)) return false;
           }
           if (spatialBounds) {
@@ -1700,7 +1802,7 @@
             li.dataset.id = fid;
             li.innerHTML = `
               <div class="dir-name">${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div>
-              <div class="dir-addr">${escapeHtml(p.Priority_Tier || "")}</div>
+              <div class="dir-addr">${escapeHtml(formatFieldLabel(activeField))}: ${escapeHtml(p[activeField] ?? "—")}</div>
               <div class="dir-meta">HH: ${escapeHtml(p.Total_HH || "—")} &middot; Est. Dog HHs: ${escapeHtml(p.Estimated_Dog_HHs || "—")}</div>
             `;
             li.addEventListener("click", () => focusFeature(f));
@@ -1708,13 +1810,15 @@
           });
         }
 
-        statusCount.textContent = allFeatures.length ? `${allFeatures.length} block groups (live)` : "Loading...";
+        statusCount.textContent = allFeatures.length ? `${allFeatures.length} BGs · ${formatFieldLabel(activeField)}` : "Loading...";
         matchSummary.textContent = `${currentFiltered.length} of ${allFeatures.length} shown`;
+
+        applyLayerStyles();
 
         if (fitMapBounds && currentFiltered.length) {
           const bounds = new maplibregl.LngLatBounds();
           currentFiltered.forEach((f) => bounds.extend(getFeatureBounds(f)));
-          map.fitBounds(bounds, { padding: 40, maxZoom: 14 });
+          map.fitBounds(bounds, { padding: 45, maxZoom: 14 });
         }
         syncUrlState();
       }
@@ -1722,14 +1826,20 @@
       tractSelect.addEventListener("change", () => { populateBGs(tractSelect.value); applyFilters(true); });
       bgSelect.addEventListener("change", () => applyFilters(true));
       tierSelect.addEventListener("change", () => applyFilters(false));
+      fieldSelect.addEventListener("change", () => {
+        activeField = fieldSelect.value;
+        applyFilters(false);
+      });
       searchInput.addEventListener("input", () => applyFilters(false));
       resetBtn.addEventListener("click", () => {
         tractSelect.value = "ALL"; populateBGs("ALL"); tierSelect.value = "ALL";
+        activeField = "Priority_Tier";
+        if (Array.from(fieldSelect.options).some((o) => o.value === "Priority_Tier")) fieldSelect.value = "Priority_Tier";
         searchInput.value = ""; geocodeInput.value = ""; geocodeStatus.textContent = "";
         if (geocodeMarker) { geocodeMarker.remove(); geocodeMarker = null; }
         activeFeatureId = null; spatialBounds = null;
         applyFilters(false);
-        map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+        fitToAllData();
       });
 
       function parseCSV(text) {
@@ -1752,11 +1862,12 @@
           if (row.some((c) => c !== "")) rows.push(row);
         }
         const headers = (rows.shift() || []).map((h) => h.trim());
-        return rows.map((r) => {
+        const data = rows.map((r) => {
           const obj = {};
           headers.forEach((h, idx) => { obj[h] = (r[idx] ?? "").trim(); });
           return obj;
         });
+        return { headers, data };
       }
 
       async function init() {
@@ -1769,7 +1880,7 @@
           if (!csvRes.ok) throw new Error("Could not load published Google Sheets CSV");
 
           const [geomFC, csvText] = await Promise.all([geomRes.json(), csvRes.text()]);
-          const sheetRows = parseCSV(csvText);
+          const { headers, data: sheetRows } = parseCSV(csvText);
 
           const dataById = {};
           sheetRows.forEach((r) => {
@@ -1785,8 +1896,13 @@
             })
             .filter(Boolean);
 
+          // Compute overall service-area bounds across all matched BGs
+          dataBounds = new maplibregl.LngLatBounds();
+          allFeatures.forEach((f) => dataBounds.extend(getFeatureBounds(f)));
+
           populateTracts();
           populateTiers();
+          populateFieldSelect(headers);
           if (initialTractParam !== "ALL") { tractSelect.value = initialTractParam; populateBGs(initialTractParam); }
           if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
           if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
@@ -1796,6 +1912,7 @@
           statusCount.textContent = "Error loading live data";
         }
         applyFilters(false);
+        if (!hasUrlCamera) fitToAllData();
         syncEnabled = true;
         syncUrlState();
       }
