@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service Area Map</title>
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/maplibre-gl.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; font-family: system-ui, sans-serif; }
+    .controls {
+      position: absolute; top: 10px; right: 10px; z-index: 10;
+      background: rgba(255,255,255,0.95); padding: 6px; border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2); display: flex; gap: 4px;
+    }
+    .controls button {
+      border: 1px solid #d0d7de; background: #fff; border-radius: 4px;
+      padding: 4px 8px; font-size: 12px; cursor: pointer;
+    }
+    .controls button.active { background: #1f2937; color: #fff; border-color: #1f2937; }
+    .embed .controls { top: 8px; right: 8px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="controls" id="basemap-switcher">
+    <button data-style="positron" class="active">Positron</button>
+    <button data-style="bright">Bright</button>
+    <button data-style="liberty">Liberty</button>
+    <button data-style="dark">Dark</button>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("embed") === "1") document.body.classList.add("embed");
+
+    const STYLES = {
+      positron: "https://tiles.openfreemap.org/styles/positron",
+      bright:   "https://tiles.openfreemap.org/styles/bright",
+      liberty:  "https://tiles.openfreemap.org/styles/liberty",
+      dark:     "https://tiles.openfreemap.org/styles/dark"
+    };
+
+    // Tight buffer around Long Beach / Signal Hill / Seal Beach [west, south, east, north]
+    const SERVICE_BOUNDS = [
+      [-118.30, 33.70],
+      [-118.02, 33.90]
+    ];
+
+    const map = new maplibregl.Map({
+      container: "map",
+      style: STYLES.positron,
+      center: [-118.19, 33.77],
+      zoom: 12,
+      minZoom: 10.5,
+      maxZoom: 18,
+      maxBounds: SERVICE_BOUNDS
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), "top-left");
+
+    function loadDataLayers() {
+      if (!map.getSource("blockgroups")) {
+        map.addSource("blockgroups", {
+          type: "geojson",
+          data: "../data/blockgroups.geojson"
+        });
+
+        map.addLayer({
+          id: "bg-fill",
+          type: "fill",
+          source: "blockgroups",
+          paint: {
+            "fill-color": "#3b82f6",
+            "fill-opacity": 0.18
+          }
+        });
+
+        map.addLayer({
+          id: "bg-outline",
+          type: "line",
+          source: "blockgroups",
+          paint: {
+            "line-color": "#1e3a8a",
+            "line-width": 1
+          }
+        });
+      }
+
+      map.on("click", "bg-fill", (e) => {
+        const p = e.features[0].properties;
+        new maplibregl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(`<strong>BG ${p.BG || ""} / Tract ${p.Tract || ""}</strong><br/>Pop: ${p.Total_Pop || "N/A"}<br/>HH: ${p.Total_HH || "N/A"}`)
+          .addTo(map);
+      });
+    }
+
+    map.on("load", loadDataLayers);
+    map.on("style.load", loadDataLayers);
+
+    document.querySelectorAll("#basemap-switcher button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#basemap-switcher button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        map.setStyle(STYLES[btn.dataset.style]);
+      });
+    });
+  </script>
+</body>
+</html>
