@@ -728,12 +728,9 @@
       const params = new URLSearchParams(window.location.search);
       const isEmbed = params.get("embed") === "1";
 
-      const SERVICE_BOUNDS = [
-        [-118.50, 33.66],
-        [-117.98, 33.94]
-      ];
-      const DEFAULT_CENTER = [-118.16, 33.79];
-      const DEFAULT_ZOOM = 10.8;
+      // Direct default view (no maxBounds, no fitBounds clamping)
+      const DEFAULT_CENTER = [-118.14, 33.79];
+      const DEFAULT_ZOOM = 10.6;
 
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
@@ -788,7 +785,6 @@
       let activeFieldBreaks = null;
       let syncEnabled = false;
       let terrainEnabled = false;
-      let dataBounds = null;
 
       const sidebar = document.getElementById("sidebar");
       const toggleBtn = document.getElementById("toggle-sidebar-btn");
@@ -889,15 +885,8 @@
       }
 
       function fitToAllData() {
-  if (!dataBounds || dataBounds.isEmpty()) {
-    map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
-    return;
-  }
-  map.fitBounds(dataBounds, {
-    padding: { top: 60, bottom: 70, left: 40, right: 100 },
-    maxZoom: 10.9
-  });
-}
+        map.jumpTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+      }
 
       function showToast(msg) {
         shareToast.textContent = msg;
@@ -911,9 +900,8 @@
         style: STYLES[currentStyleKey],
         center: hasUrlCamera ? [parsedLng, parsedLat] : DEFAULT_CENTER,
         zoom: hasUrlCamera ? parsedZoom : DEFAULT_ZOOM,
-        minZoom: 9.5,
+        minZoom: 8,
         maxZoom: 18,
-        maxBounds: SERVICE_BOUNDS,
         preserveDrawingBuffer: true
       });
 
@@ -1097,7 +1085,7 @@
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "maplibregl-ctrl-icon-btn";
-          btn.title = "Zoom to full service area";
+          btn.title = "Zoom to default view";
           btn.innerHTML = ICONS.home;
           btn.addEventListener("click", () => {
             if (activePopup) { activePopup.remove(); activePopup = null; }
@@ -1898,10 +1886,6 @@
               return { type: "Feature", geometry: f.geometry, properties: attrs };
             })
             .filter(Boolean);
-
-          // Compute overall service-area bounds across all matched BGs
-          dataBounds = new maplibregl.LngLatBounds();
-          allFeatures.forEach((f) => dataBounds.extend(getFeatureBounds(f)));
 
           populateTracts();
           populateTiers();
