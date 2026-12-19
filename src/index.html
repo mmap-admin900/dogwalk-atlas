@@ -1728,20 +1728,75 @@
       });
 
       async function init() {
+const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
+
+      function parseCSV(text) {
+        const rows = [];
+        let row = [], val = "", inQuotes = false;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i], next = text[i + 1];
+          if (ch === '"' && inQuotes && next === '"') { val += '"'; i++; }
+          else if (ch === '"') { inQuotes = !inQuotes; }
+          else if (ch === ',' && !inQuotes) { row.push(val); val = ""; }
+          else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+            if (ch === '\r' && next === '\n') i++;
+            row.push(val);
+            if (row.some((c) => c !== "")) rows.push(row);
+            row = []; val = "";
+          } else { val += ch; }
+        }
+        if (val.length || row.length) {
+          row.push(val);
+          if (row.some((c) => c !== "")) rows.push(row);
+        }
+        const headers = (rows.shift() || []).map((h) => h.trim());
+        return rows.map((r) => {
+          const obj = {};
+          headers.forEach((h, idx) => { obj[h] = (r[idx] ?? "").trim(); });
+          return obj;
+        });
+      }
+
+      async function init() {
         try {
-          const res = await fetch("../data/blockgroups.geojson");
-          if (res.ok) {
-            const fc = await res.json();
-            allFeatures = fc.features || [];
-            populateTracts();
-            populateTiers();
-            if (initialTractParam !== "ALL") { tractSelect.value = initialTractParam; populateBGs(initialTractParam); }
-            if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
-            if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
-            if (initialQueryParam) searchInput.value = initialQueryParam;
+          const [geomRes, csvRes] = await Promise.all([
+            fetch("../data/blockgroups_geom.geojson"),
+            fetch(SHEET_CSV_URL)
+          ]);
+          if (!geomRes.ok) throw new Error("Could not load ../data/blockgroups_geom.geojson");
+          if (!csvRes.ok) throw new Error("Could not load published Google Sheets CSV");
+
+          const [geomFC, csvText] = await Promise.all([geomRes.json(), csvRes.text()]);
+          const sheetRows = parseCSV(csvText);
+
+          // Index sheet rows by GEO_ID
+          const dataById = {};
+          sheetRows.forEach((r) => {
+            if (r.GEO_ID) dataById[r.GEO_ID] = r;
+          });
+
+          // Inner join geometry to live sheet rows
+          allFeatures = (geomFC.features || [])
+            .map((f) => {
+              const id = (f.properties && (f.properties.GEOIDFQ || f.properties.GEO_ID)) || "";
+              const attrs = dataById[id];
+              if (!attrs) return null;
+              return { type: "Feature", geometry: f.geometry, properties: attrs };
+            })
+            .filter(Boolean);
+
+          populateTracts();
+          populateTiers();
+          if (initialTractParam !== "ALL") {
+            tractSelect.value = initialTractParam;
+            populateBGs(initialTractParam);
           }
+          if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
+          if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
+          if (initialQueryParam) searchInput.value = initialQueryParam;
         } catch (err) {
-          console.info("No data/blockgroups.geojson yet — showing basemap only.");
+          console.error(err);
+          statusCount.textContent = "Error loading live data";
         }
         applyFilters(false);
         syncEnabled = true;
