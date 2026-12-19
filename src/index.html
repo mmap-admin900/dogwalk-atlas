@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Service Area Atlas — Long Beach / Signal Hill / Seal Beach</title>
 
-  <!-- MapLibre GL JS (Unpkg CDN) -->
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 
@@ -29,7 +28,6 @@
 
     #app { display: flex; flex-direction: column; height: 100vh; }
 
-    /* Top Header */
     header {
       display: flex;
       flex-wrap: wrap;
@@ -53,16 +51,13 @@
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
       cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
     }
     .export-btn { color: var(--primary); }
     .export-btn:hover { background: #e8f0fe; border-color: var(--primary); }
     #toggle-sidebar-btn:hover { background: #eceff3; }
 
-    /* Main Workspace */
     .workspace { display: flex; flex: 1; min-height: 0; position: relative; }
 
-    /* Sidebar */
     aside#sidebar {
       width: 340px;
       max-width: 100%;
@@ -100,10 +95,6 @@
       border-radius: var(--radius);
       background: var(--surface);
     }
-    .controls select:focus, .controls input[type="search"]:focus {
-      outline: 2px solid rgba(0, 85, 204, 0.25);
-      border-color: var(--primary);
-    }
     .controls select:disabled { background: #eceff3; color: #6b7280; cursor: not-allowed; }
     .control-row { display: flex; gap: 8px; }
     .control-row > div { flex: 1; }
@@ -118,9 +109,7 @@
       background: var(--primary);
       color: #fff;
       cursor: pointer;
-      white-space: nowrap;
     }
-    #geocode-btn:hover { background: var(--primary-hover); }
     #geocode-status { font-size: 11px; color: var(--text-muted); min-height: 14px; }
     .filter-actions {
       display: flex;
@@ -128,7 +117,6 @@
       align-items: center;
       font-size: 12px;
       color: var(--text-muted);
-      padding-top: 2px;
     }
     #reset-btn {
       padding: 4px 10px;
@@ -139,25 +127,20 @@
       border: 1px solid #1f2937;
       border-radius: var(--radius);
       cursor: pointer;
-      transition: background 0.12s ease;
     }
-    #reset-btn:hover { background: #111827; }
 
-    /* Directory List */
     #directory-list { flex: 1; overflow-y: auto; list-style: none; }
-    .dir-item { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; cursor: pointer; transition: background 0.1s ease; }
+    .dir-item { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
     .dir-item:hover { background: #f0f4f8; }
     .dir-item.active { background: #dce8f7; border-left: 4px solid var(--primary); padding-left: 8px; }
-    .dir-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; color: var(--text); }
+    .dir-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
     .dir-addr { font-size: 12px; color: #374151; }
     .dir-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
     .empty-msg { padding: 16px 12px; font-size: 13px; color: var(--text-muted); }
 
-    /* Map Canvas */
     #map-container { flex: 1; position: relative; min-width: 0; }
     #map { width: 100%; height: 100%; }
 
-    /* Basemap Switcher */
     .style-switcher {
       position: absolute;
       top: 10px;
@@ -179,13 +162,10 @@
       border-right: 1px solid #d1d5db;
       background: var(--surface);
       cursor: pointer;
-      transition: background 0.12s ease, color 0.12s ease;
     }
     .style-switcher button:last-child { border-right: none; }
-    .style-switcher button:hover:not(.active) { background: #f3f4f6; }
     .style-switcher button.active { background: var(--primary); color: #fff; }
 
-    /* Unified MapLibre Control Stack Styling */
     .maplibregl-ctrl-top-left {
       display: flex;
       flex-direction: column;
@@ -207,16 +187,12 @@
       align-items: center;
       justify-content: center;
       color: #1f2937;
-      transition: background 0.12s ease, color 0.12s ease;
     }
-    .maplibregl-ctrl-group button:hover:not(:disabled) { background: #f3f4f6 !important; }
     .maplibregl-ctrl-group button:disabled { opacity: 0.35; cursor: not-allowed; }
     .maplibregl-ctrl-group button + button { border-top: 1px solid #d1d5db !important; }
-
     .maplibregl-ctrl-icon-btn svg {
       width: 16px;
       height: 16px;
-      display: block;
       stroke: currentColor;
       fill: none;
       stroke-width: 2;
@@ -232,7 +208,6 @@
       color: #fff !important;
     }
 
-    /* Share Toast */
     #share-toast {
       position: absolute;
       top: 10px;
@@ -244,15 +219,12 @@
       background: rgba(17, 24, 39, 0.92);
       color: #fff;
       font-size: 12px;
-      font-weight: 500;
-      box-shadow: var(--shadow-lg);
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.2s ease;
     }
     #share-toast.visible { opacity: 1; }
 
-    /* Measure & Radius Panel */
     #measure-panel {
       position: absolute;
       top: 50px;
@@ -272,25 +244,13 @@
     #measure-panel.open { display: flex; }
     #measure-panel .mp-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
     .mp-tabs { display: flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; }
-    .mp-tabs button {
-      flex: 1;
-      padding: 5px 6px;
-      font-size: 11px;
-      font-weight: 600;
-      border: none;
-      border-right: 1px solid #d1d5db;
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-    }
+    .mp-tabs button { flex: 1; padding: 5px 6px; font-size: 11px; font-weight: 600; border: none; border-right: 1px solid #d1d5db; background: var(--surface); cursor: pointer; }
     .mp-tabs button:last-child { border-right: none; }
     .mp-tabs button.active { background: var(--primary); color: #fff; }
     #measure-panel input[type="number"] { width: 72px; padding: 4px 6px; font-size: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); }
     #measure-clear-btn { padding: 3px 8px; font-size: 11px; font-weight: 600; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
-    #measure-clear-btn:hover { background: #f3f4f6; }
     .mp-hint { color: var(--text-muted); font-size: 11px; line-height: 1.35; }
 
-    /* Layer Manager Panel */
     #layers-panel {
       position: absolute;
       top: 10px;
@@ -309,36 +269,17 @@
     }
     #layers-panel.open { display: flex; }
     .lp-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; font-weight: 700; }
-    #layers-close-btn { border: 0; background: transparent; cursor: pointer; color: var(--text-muted); font-size: 16px; line-height: 1; padding: 0 2px; }
+    #layers-close-btn { border: 0; background: transparent; cursor: pointer; color: var(--text-muted); font-size: 16px; }
     .lp-item { display: flex; flex-direction: column; gap: 4px; }
     .lp-item label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 500; }
     .lp-slider-row { display: flex; align-items: center; gap: 6px; padding-left: 20px; font-size: 11px; color: var(--text-muted); }
     .lp-slider-row input[type="range"] { flex: 1; accent-color: var(--primary); }
     .lp-color-row { display: flex; align-items: center; justify-content: space-between; padding-left: 20px; font-size: 11px; color: var(--text-muted); }
     .lp-color-controls { display: flex; align-items: center; gap: 6px; }
-    .lp-color-controls input[type="color"] {
-      width: 28px;
-      height: 20px;
-      padding: 0;
-      border: 1px solid var(--border-strong);
-      border-radius: 3px;
-      background: transparent;
-      cursor: pointer;
-    }
-    .lp-color-reset {
-      padding: 1px 6px;
-      font-size: 10px;
-      font-weight: 600;
-      border: 1px solid var(--border-strong);
-      border-radius: 3px;
-      background: var(--surface);
-      color: var(--text);
-      cursor: pointer;
-    }
-    .lp-color-reset:hover { background: #f3f4f6; }
+    .lp-color-controls input[type="color"] { width: 28px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: 3px; cursor: pointer; }
+    .lp-color-reset { padding: 1px 6px; font-size: 10px; font-weight: 600; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface); cursor: pointer; }
     .lp-divider { border: 0; border-top: 1px solid #e2e5ea; }
 
-    /* Dynamic Legend */
     #map-legend {
       position: absolute;
       right: 10px;
@@ -352,18 +293,15 @@
       border-radius: var(--radius);
       box-shadow: var(--shadow);
       font-size: 11px;
-      color: var(--text);
     }
-    #map-legend h4 { font-size: 10px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); line-height: 1.3; }
+    #map-legend h4 { font-size: 10px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; color: var(--text-muted); }
     .legend-row { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
-    .legend-row:last-child { margin-bottom: 0; }
     .legend-swatch-poly { width: 14px; height: 12px; border-radius: 2px; border: 1px solid #374151; flex-shrink: 0; }
     .legend-swatch-city { width: 14px; height: 0; border-top: 2.5px solid #111827; flex-shrink: 0; }
     .legend-swatch-zip { width: 14px; height: 0; border-top: 2px dashed #475569; flex-shrink: 0; }
     .legend-swatch-line { width: 14px; height: 0; border-top: 2.5px dashed #d93025; flex-shrink: 0; }
     .legend-swatch-radius { width: 14px; height: 14px; border-radius: 50%; background: rgba(0, 85, 204, 0.16); border: 1.5px dashed var(--primary); flex-shrink: 0; }
 
-    /* Coordinate & Zoom Readout */
     #coord-readout {
       position: absolute;
       left: 10px;
@@ -375,11 +313,9 @@
       border-radius: var(--radius);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11px;
-      color: var(--text);
       pointer-events: none;
     }
 
-    /* Spatial Selection Overlay & Active Chip */
     #select-box-overlay { position: absolute; z-index: 15; border: 2px dashed var(--primary); background: rgba(0, 85, 204, 0.14); pointer-events: none; display: none; }
     #spatial-chip {
       position: absolute;
@@ -395,13 +331,11 @@
       color: #fff;
       border-radius: 16px;
       font-size: 12px;
-      font-weight: 500;
       box-shadow: var(--shadow-lg);
     }
     #spatial-chip.visible { display: flex; }
-    #spatial-chip button { border: none; background: rgba(255, 255, 255, 0.25); color: #fff; padding: 2px 7px; border-radius: 10px; cursor: pointer; font-size: 11px; font-weight: 600; }
+    #spatial-chip button { border: none; background: rgba(255, 255, 255, 0.25); color: #fff; padding: 2px 7px; border-radius: 10px; cursor: pointer; font-size: 11px; }
 
-    /* Overview / Minimap */
     .minimap-wrapper {
       position: absolute;
       right: 10px;
@@ -428,30 +362,10 @@
       align-items: center;
       justify-content: center;
       border: none;
-      border-left: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.94);
       cursor: pointer;
-      color: #1f2937;
     }
-    #minimap-toggle svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .minimap-wrapper.collapsed #minimap-toggle { border-left: none; border-bottom: none; width: 26px; height: 26px; }
-
     .maplibregl-ctrl-bottom-left { bottom: 30px !important; display: flex; flex-direction: column; gap: 2px; }
-
-    @media (max-width: 720px) {
-      aside#sidebar { position: absolute; top: 0; bottom: 0; left: 0; width: 85%; max-width: 340px; box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2); }
-      .minimap-wrapper { width: 130px; height: 95px; bottom: 26px; }
-      #map-legend { bottom: 130px; right: 10px; }
-      #coord-readout { font-size: 10px; }
-    }
-    @media print {
-      #toggle-sidebar-btn, .export-group, aside#sidebar, .style-switcher, #layers-panel,
-      #measure-panel, #spatial-chip, #share-toast, .minimap-wrapper, .maplibregl-ctrl-top-left { display: none !important; }
-      header { background: #fff; border-bottom: 2px solid #111; }
-      #map-legend { bottom: 40px !important; right: 12px !important; }
-      #app, .workspace, #map-container, #map { height: 92vh !important; width: 100% !important; }
-    }
   </style>
 </head>
 <body>
@@ -463,7 +377,7 @@
       </div>
       <div class="header-meta">
         <span id="status-count">Loading...</span>
-        <div class="export-group" aria-label="Export filtered block groups">
+        <div class="export-group">
           <span>Export:</span>
           <button type="button" class="export-btn" id="export-geojson-btn">GeoJSON</button>
           <button type="button" class="export-btn" id="export-kml-btn">KML</button>
