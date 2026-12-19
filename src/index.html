@@ -1398,14 +1398,22 @@
         }
 
         if (!map.getSource("zips")) {
-          map.addSource("zips", { type: "geojson", data: zipsFC });
-          map.addLayer({
-            id: "zips-outline",
-            type: "line",
-            source: "zips",
-            layout: { visibility: zipsVisible ? "visible" : "none" },
-            paint: { "line-color": zipsColor, "line-width": 2.5, "line-dasharray": [4, 2], "line-opacity": Number(zipsOpacity) }
-          });
+  map.addSource("zips", { type: "geojson", data: zipsFC });
+  map.addLayer({
+    id: "zips-outline",
+    type: "line",
+    source: "zips",
+    layout: { visibility: zipsVisible ? "visible" : "none" },
+    paint: {
+      "line-color": zipsColor,
+      "line-width": 2.5,
+      "line-dasharray": [4, 2],
+      "line-opacity": Number(zipsOpacity)
+    }
+  });
+} else {
+  map.getSource("zips").setData(zipsFC);
+}
           map.addLayer({
             id: "zips-label",
             type: "symbol",
