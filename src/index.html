@@ -729,7 +729,7 @@
       const isEmbed = params.get("embed") === "1";
 
       const SERVICE_BOUNDS = [
-        [-118.36, 33.66],
+        [-118.50, 33.66],
         [-117.98, 33.94]
       ];
       const DEFAULT_CENTER = [-118.16, 33.79];
@@ -893,7 +893,7 @@
           map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
           return;
         }
-        map.fitBounds(dataBounds, { padding: { top: 45, bottom: 45, left: 0, right: 160 }, maxZoom: 12.0 });
+        map.fitBounds(dataBounds, { padding: { top: 45, bottom: 45, left: 20, right: 20 }, offset: [-80, 0], maxZoom: 12.0 });
       }
 
       function showToast(msg) {
