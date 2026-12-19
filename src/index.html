@@ -1518,4 +1518,237 @@
           `${escapeHtml(p.County || "")}`,
           p.Priority_Tier ? `<strong>Tier:</strong> ${escapeHtml(p.Priority_Tier)}` : null,
           p.Total_Pop != null ? `<strong>Pop:</strong> ${Number(p.Total_Pop).toLocaleString()} | <strong>HH:</strong> ${Number(p.Total_HH || 0).toLocaleString()}` : null,
-          p.Median_HH_Income != null ?
+          p.Median_HH_Income != null ? `<strong>Med Income:</strong> $${Number(p.Median_HH_Income).toLocaleString()}` : null,
+          p.Demand_LQ != null ? `<strong>Demand LQ:</strong> ${Number(p.Demand_LQ).toFixed(2)}` : null,
+          p.CT_Pct_Disability != null ? `<strong>Tract Disability:</strong> ${Number(p.CT_Pct_Disability).toFixed(1)}%` : null,
+          lngLat ? `<a href="#" onclick="window.__dwZoomTo(${lngLat.lng}, ${lngLat.lat}); return false;" style="display:inline-block;margin-top:4px;color:#0055cc;font-weight:600;text-decoration:none;">Zoom in &rarr;</a>` : null
+        ].filter(Boolean);
+        return lines.join("<br>");
+      }
+
+      let layerEventsBound = false;
+      function bindLayerInteractions() {
+        if (layerEventsBound) return;
+        layerEventsBound = true;
+        map.on("click", "bg-fill", (e) => {
+          if (measureMode || boxSelectMode || contextZoomMode) return;
+          const f = e.features[0];
+          highlightSidebarItem(getFeatureId(f.properties), true);
+          if (activePopup) activePopup.remove();
+          activePopup = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(buildPopupHtml(f.properties, e.lngLat)).addTo(map);
+        });
+        map.on("mouseenter", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = ""; });
+      }
+
+      function addDataLayers() {
+        if (!map.getSource("measure-data")) {
+          map.addSource("measure-data", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          map.addLayer({ id: "measure-circle-fill", type: "fill", source: "measure-data", filter: ["==", ["get", "kind"], "circle"], paint: { "fill-color": "#0055cc", "fill-opacity": 0.14 } });
+          map.addLayer({ id: "measure-circle-outline", type: "line", source: "measure-data", filter: ["==", ["get", "kind"], "circle"], paint: { "line-color": "#0055cc", "line-width": 2, "line-dasharray": [3, 2] } });
+          map.addLayer({ id: "measure-radius-center", type: "circle", source: "measure-data", filter: ["==", ["get", "kind"], "center"], paint: { "circle-color": "#0055cc", "circle-radius": 5, "circle-stroke-width": 2, "circle-stroke-color": "#fff" } });
+          map.addLayer({ id: "measure-line", type: "line", source: "measure-data", filter: ["==", ["get", "kind"], "line"], paint: { "line-color": "#d93025", "line-width": 2.5, "line-dasharray": [2, 2] } });
+          map.addLayer({ id: "measure-points", type: "circle", source: "measure-data", filter: ["==", ["get", "kind"], "pt"], paint: { "circle-color": "#d93025", "circle-radius": 4.5, "circle-stroke-width": 1.5, "circle-stroke-color": "#fff" } });
+          updateMeasureLayers();
+        }
+
+        if (!map.getSource("blockgroups")) {
+          map.addSource("blockgroups", { type: "geojson", data: { type: "FeatureCollection", features: currentFiltered } });
+          map.addLayer({
+            id: "bg-fill",
+            type: "fill",
+            source: "blockgroups",
+            paint: {
+              "fill-color": [
+                "match", ["get", "Priority_Tier"],
+                "Very High (VH)", "#1d4ed8",
+                "High (H)", "#0ea5e9",
+                "Moderate (Mod)", "#10b981",
+                "Low", "#f59e0b",
+                "Very Low (VL)", "#9ca3af",
+                "#3b82f6"
+              ],
+              "fill-opacity": bgsOpacity
+            }
+          });
+          map.addLayer({
+            id: "bg-outline",
+            type: "line",
+            source: "blockgroups",
+            paint: { "line-color": "#1f2937", "line-width": 0.9 }
+          });
+        } else {
+          map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
+        }
+
+        bindLayerInteractions();
+        applyLayerStyles();
+        applyTerrainState();
+      }
+
+      map.on("load", () => { addDataLayers(); updateCoordReadout(null); });
+
+      styleButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentStyleKey = btn.dataset.style;
+          styleButtons.forEach((b) => b.classList.toggle("active", b === btn));
+          map.setStyle(STYLES[currentStyleKey], { diff: false });
+          map.once("style.load", () => { addDataLayers(); syncUrlState(); });
+        });
+      });
+
+      function populateCounties() {
+        const counties = Array.from(new Set(allFeatures.map((f) => f.properties.County).filter(Boolean))).sort();
+        counties.forEach((c) => {
+          const opt = document.createElement("option");
+          opt.value = c; opt.textContent = c;
+          countySelect.appendChild(opt);
+        });
+      }
+
+      function populateTracts(county) {
+        tractSelect.innerHTML = '<option value="ALL">All Tracts</option>';
+        if (county === "ALL") { tractSelect.disabled = true; return; }
+        const tracts = Array.from(new Set(allFeatures.filter((f) => f.properties.County === county && f.properties.Tract).map((f) => String(f.properties.Tract)))).sort();
+        tracts.forEach((t) => {
+          const opt = document.createElement("option");
+          opt.value = t; opt.textContent = t;
+          tractSelect.appendChild(opt);
+        });
+        tractSelect.disabled = tracts.length === 0;
+      }
+
+      function populateTiers() {
+        const tiers = Array.from(new Set(allFeatures.map((f) => f.properties.Priority_Tier).filter(Boolean))).sort();
+        tiers.forEach((t) => {
+          const opt = document.createElement("option");
+          opt.value = t; opt.textContent = t;
+          tierSelect.appendChild(opt);
+        });
+      }
+
+      function highlightSidebarItem(id, scrollIntoView) {
+        activeFeatureId = id;
+        directoryList.querySelectorAll(".dir-item").forEach((el) => {
+          const match = el.dataset.id === id;
+          el.classList.toggle("active", match);
+          if (match && scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        });
+      }
+
+      function focusFeature(feature) {
+        const b = getFeatureBounds(feature);
+        const center = b.getCenter();
+        highlightSidebarItem(getFeatureId(feature.properties), false);
+        map.fitBounds(b, { padding: 60, maxZoom: 15 });
+        if (activePopup) activePopup.remove();
+        activePopup = new maplibregl.Popup().setLngLat(center).setHTML(buildPopupHtml(feature.properties, center)).addTo(map);
+        if (window.innerWidth <= 720) setSidebarCollapsed(true);
+      }
+
+      function applyFilters(fitMapBounds) {
+        const selCounty = countySelect.value;
+        const selTract = tractSelect.value;
+        const selTier = tierSelect.value;
+        const query = searchInput.value.trim().toLowerCase();
+
+        currentFiltered = allFeatures.filter((f) => {
+          const p = f.properties || {};
+          if (selCounty !== "ALL" && p.County !== selCounty) return false;
+          if (selTract !== "ALL" && String(p.Tract) !== selTract) return false;
+          if (selTier !== "ALL" && p.Priority_Tier !== selTier) return false;
+          if (query) {
+            const hay = [p.GEO_ID, p.BG, p.Tract, p.County, p.Priority_Tier].filter(Boolean).join(" ").toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          if (spatialBounds) {
+            const c = getFeatureBounds(f).getCenter();
+            if (c.lng < spatialBounds.minLng || c.lng > spatialBounds.maxLng || c.lat < spatialBounds.minLat || c.lat > spatialBounds.maxLat) return false;
+          }
+          return true;
+        });
+
+        if (map.getSource("blockgroups")) {
+          map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
+        }
+
+        if (spatialBounds) {
+          spatialChipText.textContent = `Area filter: ${currentFiltered.length} block groups`;
+          spatialChip.classList.add("visible");
+        } else {
+          spatialChip.classList.remove("visible");
+        }
+
+        directoryList.innerHTML = "";
+        if (!currentFiltered.length) {
+          const li = document.createElement("li");
+          li.className = "empty-msg";
+          li.textContent = allFeatures.length ? "No matching block groups." : "Basemap ready — add data/blockgroups.geojson to load Block Groups.";
+          directoryList.appendChild(li);
+        } else {
+          currentFiltered.forEach((f) => {
+            const p = f.properties || {};
+            const fid = getFeatureId(p);
+            const li = document.createElement("li");
+            li.className = "dir-item" + (fid === activeFeatureId ? " active" : "");
+            li.dataset.id = fid;
+            li.innerHTML = `
+              <div class="dir-name">BG ${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div>
+              <div class="dir-addr">${escapeHtml(p.County || "")}${p.Priority_Tier ? " &middot; " + escapeHtml(p.Priority_Tier) : ""}</div>
+              <div class="dir-meta">Pop: ${escapeHtml(p.Total_Pop ?? "—")} &middot; HH: ${escapeHtml(p.Total_HH ?? "—")}</div>
+            `;
+            li.addEventListener("click", () => focusFeature(f));
+            directoryList.appendChild(li);
+          });
+        }
+
+        statusCount.textContent = allFeatures.length ? `${allFeatures.length} block groups` : "Basemap live (no data file yet)";
+        matchSummary.textContent = `${currentFiltered.length} of ${allFeatures.length} shown`;
+
+        if (fitMapBounds && currentFiltered.length) {
+          const bounds = new maplibregl.LngLatBounds();
+          currentFiltered.forEach((f) => bounds.extend(getFeatureBounds(f)));
+          map.fitBounds(bounds, { padding: 40, maxZoom: 14 });
+        }
+        syncUrlState();
+      }
+
+      countySelect.addEventListener("change", () => { populateTracts(countySelect.value); applyFilters(true); });
+      tractSelect.addEventListener("change", () => applyFilters(true));
+      tierSelect.addEventListener("change", () => applyFilters(false));
+      searchInput.addEventListener("input", () => applyFilters(false));
+      resetBtn.addEventListener("click", () => {
+        countySelect.value = "ALL"; populateTracts("ALL"); tierSelect.value = "ALL";
+        searchInput.value = ""; geocodeInput.value = ""; geocodeStatus.textContent = "";
+        if (geocodeMarker) { geocodeMarker.remove(); geocodeMarker = null; }
+        activeFeatureId = null; spatialBounds = null;
+        applyFilters(false);
+        map.flyTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+      });
+
+      async function init() {
+        try {
+          const res = await fetch("../data/blockgroups.geojson");
+          if (res.ok) {
+            const fc = await res.json();
+            allFeatures = fc.features || [];
+            populateCounties();
+            populateTiers();
+            if (initialCountyParam !== "ALL") { countySelect.value = initialCountyParam; populateTracts(initialCountyParam); }
+            if (initialTractParam !== "ALL") tractSelect.value = initialTractParam;
+            if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
+            if (initialQueryParam) searchInput.value = initialQueryParam;
+          }
+        } catch (err) {
+          console.info("No data/blockgroups.geojson yet — showing basemap only.");
+        }
+        applyFilters(false);
+        syncEnabled = true;
+        syncUrlState();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
