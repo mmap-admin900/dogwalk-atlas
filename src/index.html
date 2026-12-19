@@ -1652,22 +1652,31 @@
         return { headers, data };
       }
 
-      async function fetchGeoJsonStrict(url) {
-        const res = await fetch(url, { cache: "no-store" });
-        if (!res.ok) throw new Error(`${url} HTTP ${res.status}`);
-        const text = await res.text();
-        if (!text.trim().startsWith("{")) throw new Error(`${url} did not return JSON`);
-        const parsed = JSON.parse(text);
-        if (!parsed || parsed.type !== "FeatureCollection" || !Array.isArray(parsed.features)) {
-          throw new Error(`${url} is not a GeoJSON FeatureCollection`);
+      async function fetchGeoJsonWithFallback(urls) {
+        let lastErr = null;
+        for (const url of urls) {
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            const text = await res.text();
+            if (!res.ok) throw new Error(`${url} -> HTTP ${res.status}`);
+            const trimmed = text.trim();
+            if (!trimmed.startsWith("{")) throw new Error(`${url} -> non-JSON (${trimmed.slice(0, 80)})`);
+            const parsed = JSON.parse(trimmed);
+            if (!parsed || parsed.type !== "FeatureCollection" || !Array.isArray(parsed.features)) {
+              throw new Error(`${url} -> invalid FeatureCollection`);
+            }
+            return { data: parsed, url };
+          } catch (err) {
+            lastErr = err;
+          }
         }
-        return parsed;
+        throw lastErr || new Error("GeoJSON fetch failed");
       }
 
       async function init() {
         try {
-          const [geomFC, csvText] = await Promise.all([
-            fetchGeoJsonStrict("/data/blockgroups_geom.geojson"),
+          const [{ data: geomFC }, csvText] = await Promise.all([
+            fetchGeoJsonWithFallback(["/data/blockgroups_geom.geojson", "../data/blockgroups_geom.geojson", "./data/blockgroups_geom.geojson"]),
             fetch(SHEET_CSV_URL, { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error(`CSV HTTP ${r.status}`); return r.text(); })
           ]);
           const { headers, data: sheetRows } = parseCSV(csvText);
@@ -1692,14 +1701,16 @@
         }
 
         try {
-          citiesFC = await fetchGeoJsonStrict("/data/cities.geojson");
-          console.log("Loaded cities:", citiesFC.features.length, citiesFC.features[0]?.properties);
+          const { data, url } = await fetchGeoJsonWithFallback(["/data/cities.geojson", "../data/cities.geojson", "./data/cities.geojson"]);
+          citiesFC = data;
+          console.log("Loaded cities from", url, "count:", citiesFC.features.length);
           if (map.getSource("cities")) map.getSource("cities").setData(citiesFC);
         } catch (err) { console.error("Cities overlay error:", err); }
 
         try {
-          zipsFC = await fetchGeoJsonStrict("/data/zips.geojson");
-          console.log("Loaded zips:", zipsFC.features.length, zipsFC.features[0]?.properties);
+          const { data, url } = await fetchGeoJsonWithFallback(["/data/zips.geojson", "../data/zips.geojson", "./data/zips.geojson"]);
+          zipsFC = data;
+          console.log("Loaded zips from", url, "count:", zipsFC.features.length);
           if (map.getSource("zips")) map.getSource("zips").setData(zipsFC);
         } catch (err) { console.error("ZIPs overlay error:", err); }
 
