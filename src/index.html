@@ -1293,14 +1293,19 @@
           updateLegend();
           return;
         }
-        const bgVis = bgsVisible ? "visible" : "none";
-        ["bg-fill", "bg-outline"].forEach((id) => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", bgVis); });
+        const isUnshaded = activeField === NO_DATA_FIELD;
         if (map.getLayer("bg-fill")) {
-          attachNumericValues();
-          map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
-          map.setPaintProperty("bg-fill", "fill-opacity", activeField === NO_DATA_FIELD ? 0 : Number(bgsOpacity));
+          map.setLayoutProperty("bg-fill", "visibility", bgsVisible && !isUnshaded ? "visible" : "none");
+          if (!isUnshaded) {
+            attachNumericValues();
+            map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
+            map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
+          }
         }
-        if (map.getLayer("bg-outline")) map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, Number(bgsOpacity) + 0.25));
+        if (map.getLayer("bg-outline")) {
+          map.setLayoutProperty("bg-outline", "visibility", bgsVisible ? "visible" : "none");
+          map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, Number(bgsOpacity) + 0.25));
+        }
 
         const cVis = citiesVisible ? "visible" : "none";
         if (map.getLayer("cities-outline")) {
