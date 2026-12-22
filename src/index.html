@@ -1796,7 +1796,7 @@
           const swatch = document.createElement("span");
           swatch.className = "tier-swatch";
           swatch.style.background = TIER_COLORS[t] || "#d1d5db";
-          lbl.append(cb, swatch, document.createTextNode(t));
+          lbl.append(cb, document.createTextNode(t));
           tierMenu.appendChild(lbl);
         });
 
