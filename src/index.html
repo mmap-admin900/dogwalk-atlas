@@ -260,6 +260,8 @@
       flex-direction: column;
       gap: 9px;
       width: 270px;
+      max-height: calc(100vh - 100px);
+      overflow-y: auto;
       padding: 10px 12px;
       background: rgba(255, 255, 255, 0.98);
       border: 1px solid var(--border-strong);
@@ -269,6 +271,7 @@
     }
     #layers-panel.open { display: flex; }
     .lp-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; font-weight: 700; }
+    .lp-section-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-top: 2px; }
     #layers-close-btn { border: 0; background: transparent; cursor: pointer; color: var(--text-muted); font-size: 16px; }
     .lp-item { display: flex; flex-direction: column; gap: 4px; }
     .lp-item label { display: flex; align-items: center; gap: 7px; cursor: pointer; font-weight: 500; }
@@ -278,6 +281,8 @@
     .lp-color-controls { display: flex; align-items: center; gap: 6px; }
     .lp-color-controls input[type="color"] { width: 28px; height: 20px; padding: 0; border: 1px solid var(--border-strong); border-radius: 3px; cursor: pointer; }
     .lp-color-reset { padding: 1px 6px; font-size: 10px; font-weight: 600; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--surface); cursor: pointer; }
+    .lp-label-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .lp-label-grid label { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
     .lp-divider { border: 0; border-top: 1px solid #e2e5ea; }
 
     #map-legend {
@@ -421,7 +426,9 @@
           <div class="control-row">
             <div>
               <label for="field-select">Map Field (Shading)</label>
-              <select id="field-select"><option value="Priority_Tier">Priority_Tier</option></select>
+              <select id="field-select">
+                <option value="__NONE__">No Data (Unshaded)</option>
+              </select>
             </div>
           </div>
 
@@ -503,6 +510,14 @@
               <span id="opacity-measure-val">100%</span>
             </div>
           </div>
+          <hr class="lp-divider" />
+          <div class="lp-section-title">Layer Labels</div>
+          <div class="lp-label-grid">
+            <label><input type="checkbox" id="toggle-label-cities" /> City Labels</label>
+            <label><input type="checkbox" id="toggle-label-zips" checked /> ZIP Labels</label>
+            <label><input type="checkbox" id="toggle-label-tracts" /> Tract Labels</label>
+            <label><input type="checkbox" id="toggle-label-bgs" /> BG Labels</label>
+          </div>
         </div>
 
         <div id="measure-panel" aria-live="polite">
@@ -535,7 +550,7 @@
         </div>
 
         <div id="map-legend" aria-label="Map legend">
-          <h4 id="legend-title">Legend: Priority_Tier</h4>
+          <h4 id="legend-title">Field: Priority Tier</h4>
           <div id="legend-body"></div>
         </div>
 
@@ -554,6 +569,7 @@
       const params = new URLSearchParams(window.location.search);
       const isEmbed = params.get("embed") === "1";
 
+      const NO_DATA_FIELD = "__NONE__";
       const DEFAULT_CENTER = [-118.11, 33.79];
       const DEFAULT_ZOOM = 11.14;
       const DEFAULT_CITY_COLOR = "#111827";
@@ -599,19 +615,13 @@
         try {
           const val = localStorage.getItem(key);
           return isHexColor(val) ? val.toLowerCase() : null;
-        } catch {
-          return null;
-        }
+        } catch { return null; }
       }
       function writeStoredColor(key, val) {
-        try {
-          localStorage.setItem(key, val.toLowerCase());
-        } catch {}
+        try { localStorage.setItem(key, val.toLowerCase()); } catch {}
       }
       function clearStoredColor(key) {
-        try {
-          localStorage.removeItem(key);
-        } catch {}
+        try { localStorage.removeItem(key); } catch {}
       }
 
       const initialStyle = STYLES[params.get("style")] ? params.get("style") : "positron";
@@ -681,6 +691,10 @@
       const toggleMeasureCb = document.getElementById("toggle-measure");
       const opacityMeasureSlider = document.getElementById("opacity-measure");
       const opacityMeasureVal = document.getElementById("opacity-measure-val");
+      const toggleLabelCitiesCb = document.getElementById("toggle-label-cities");
+      const toggleLabelZipsCb = document.getElementById("toggle-label-zips");
+      const toggleLabelTractsCb = document.getElementById("toggle-label-tracts");
+      const toggleLabelBgsCb = document.getElementById("toggle-label-bgs");
       const legendTitle = document.getElementById("legend-title");
       const legendBody = document.getElementById("legend-body");
       const coordReadout = document.getElementById("coord-readout");
@@ -696,6 +710,10 @@
       let currentFiltered = [];
       let citiesFC = { type: "FeatureCollection", features: [] };
       let zipsFC = { type: "FeatureCollection", features: [] };
+      let cityLabelsFC = { type: "FeatureCollection", features: [] };
+      let zipLabelsFC = { type: "FeatureCollection", features: [] };
+      let tractLabelsFC = { type: "FeatureCollection", features: [] };
+      let bgLabelsFC = { type: "FeatureCollection", features: [] };
       let activeFeatureId = null;
       let activePopup = null;
       let geocodeMarker = null;
@@ -725,6 +743,10 @@
         DEFAULT_ZIP_COLOR;
       let measureVisible = true;
       let measureOpacity = 1;
+      let showCityLabels = false;
+      let showZipLabels = true;
+      let showTractLabels = false;
+      let showBgLabels = false;
 
       colorCitiesInput.value = citiesColor;
       colorZipsInput.value = zipsColor;
@@ -736,7 +758,10 @@
         const cleaned = String(val).replace(/[$,%]/g, "").replace(/,/g, "").trim();
         return cleaned === "" ? NaN : Number(cleaned);
       }
-      function formatFieldLabel(name) { return String(name || "").replace(/_/g, " "); }
+      function formatFieldLabel(name) {
+        if (name === NO_DATA_FIELD) return "No Data";
+        return String(name || "").replace(/_/g, " ");
+      }
       function escapeHtml(val) {
         return val === null || val === undefined ? "" : String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
@@ -751,6 +776,57 @@
         };
         walk(geom.coordinates);
         return bounds;
+      }
+
+      function getFeatureCenter(feature) {
+        const c = getFeatureBounds(feature).getCenter();
+        return [c.lng, c.lat];
+      }
+
+      function buildLabelCollections() {
+        cityLabelsFC = {
+          type: "FeatureCollection",
+          features: citiesFC.features.map((f) => {
+            const p = f.properties || {};
+            const name = p.NAME || p.CITY || p.City || p.name || "";
+            return { type: "Feature", geometry: { type: "Point", coordinates: getFeatureCenter(f) }, properties: { label: String(name) } };
+          }).filter((f) => f.properties.label)
+        };
+
+        zipLabelsFC = {
+          type: "FeatureCollection",
+          features: zipsFC.features.map((f) => {
+            const p = f.properties || {};
+            const name = p.ZCTA5CE20 || p.ZIP || p.ZCTA || p.name || "";
+            return { type: "Feature", geometry: { type: "Point", coordinates: getFeatureCenter(f) }, properties: { label: String(name) } };
+          }).filter((f) => f.properties.label)
+        };
+
+        const tractBuckets = {};
+        allFeatures.forEach((f) => {
+          const tract = f.properties && f.properties.Tract;
+          if (!tract) return;
+          const key = String(tract);
+          if (!tractBuckets[key]) tractBuckets[key] = [];
+          tractBuckets[key].push(getFeatureCenter(f));
+        });
+        tractLabelsFC = {
+          type: "FeatureCollection",
+          features: Object.entries(tractBuckets).map(([tract, pts]) => {
+            const avgLng = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+            const avgLat = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+            return { type: "Feature", geometry: { type: "Point", coordinates: [avgLng, avgLat] }, properties: { label: `T ${tract}` } };
+          })
+        };
+
+        bgLabelsFC = {
+          type: "FeatureCollection",
+          features: currentFiltered.map((f) => {
+            const p = f.properties || {};
+            const label = p.BG != null ? `BG ${p.BG}` : "";
+            return { type: "Feature", geometry: { type: "Point", coordinates: getFeatureCenter(f) }, properties: { label } };
+          }).filter((f) => f.properties.label)
+        };
       }
 
       function fitToAllData() { map.jumpTo({ center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM }); }
@@ -772,6 +848,12 @@
         preserveDrawingBuffer: true
       });
       window.__dwMap = map;
+
+      function getStyleTextFont() {
+        const layers = map.getStyle()?.layers || [];
+        const sym = layers.find((l) => l.type === "symbol" && l.layout && Array.isArray(l.layout["text-font"]));
+        return sym ? sym.layout["text-font"] : ["Open Sans Regular"];
+      }
 
       function applyTerrainState() {
         if (!terrainEnabled) {
@@ -1104,7 +1186,7 @@
         const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         const placemarks = currentFiltered.map((f) => {
           const p = f.properties || {}, b = getFeatureBounds(f).getCenter();
-          return `    <Placemark><name>${esc((p.BG || "") + " / Tract " + (p.Tract || ""))}</name><description>${esc(p[activeField] || "")}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
+          return `    <Placemark><name>${esc((p.BG || "") + " / Tract " + (p.Tract || ""))}</name><description>${esc(activeField === NO_DATA_FIELD ? "" : (p[activeField] || ""))}</description><Point><coordinates>${b.lng},${b.lat},0</coordinates></Point></Placemark>`;
         }).join("\n");
         triggerDownload(`service-area-${currentFiltered.length}.kml`, `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>Service Area Export</name>\n${placemarks}\n  </Document>\n</kml>`, "application/vnd.google-earth.kml+xml");
       });
@@ -1147,7 +1229,7 @@
       });
 
       function attachNumericValues() {
-        if (activeField === "Priority_Tier") return;
+        if (activeField === "Priority_Tier" || activeField === NO_DATA_FIELD) return;
         allFeatures.forEach((f) => {
           const n = parseNumeric(f.properties[activeField]);
           if (Number.isFinite(n)) f.properties.__numVal = n;
@@ -1156,10 +1238,14 @@
       }
 
       function computeFillExpression() {
+        if (activeField === NO_DATA_FIELD) {
+          activeFieldBreaks = null;
+          return "rgba(0,0,0,0)";
+        }
         if (activeField === "Priority_Tier") {
           activeFieldBreaks = null;
           return [
-            "match", ["coalesce", ["get", "Priority_Tier"], ""],
+            "match", ["coalesce", ["to-string", ["get", "Priority_Tier"]], ""],
             "Very High (VH)", "#1d4ed8",
             "High (H)", "#0ea5e9",
             "Moderate (Mod)", "#10b981",
@@ -1182,7 +1268,9 @@
         legendTitle.textContent = `Field: ${formatFieldLabel(activeField)}`;
         const rows = [];
         if (bgsVisible) {
-          if (activeField === "Priority_Tier") {
+          if (activeField === NO_DATA_FIELD) {
+            rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:transparent;"></span><span>No Data (Unshaded)</span></div>`);
+          } else if (activeField === "Priority_Tier") {
             Object.entries(TIER_COLORS).forEach(([label, color]) => {
               rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:${color};opacity:${bgsOpacity};"></span><span>${label}</span></div>`);
             });
@@ -1210,7 +1298,7 @@
         if (map.getLayer("bg-fill")) {
           attachNumericValues();
           map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
-          map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
+          map.setPaintProperty("bg-fill", "fill-opacity", activeField === NO_DATA_FIELD ? 0 : Number(bgsOpacity));
         }
         if (map.getLayer("bg-outline")) map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, Number(bgsOpacity) + 0.25));
 
@@ -1227,6 +1315,11 @@
           map.setPaintProperty("zips-outline", "line-color", zipsColor);
           map.setPaintProperty("zips-outline", "line-opacity", Number(zipsOpacity));
         }
+
+        if (map.getLayer("cities-label")) map.setLayoutProperty("cities-label", "visibility", citiesVisible && showCityLabels ? "visible" : "none");
+        if (map.getLayer("zips-label")) map.setLayoutProperty("zips-label", "visibility", zipsVisible && showZipLabels ? "visible" : "none");
+        if (map.getLayer("tracts-label")) map.setLayoutProperty("tracts-label", "visibility", bgsVisible && showTractLabels ? "visible" : "none");
+        if (map.getLayer("bgs-label")) map.setLayoutProperty("bgs-label", "visibility", bgsVisible && showBgLabels ? "visible" : "none");
 
         const mVis = measureVisible ? "visible" : "none";
         ["measure-circle-fill", "measure-circle-outline", "measure-radius-center", "measure-line", "measure-points"].forEach((id) => {
@@ -1272,6 +1365,10 @@
       resetColorZipsBtn.addEventListener("click", () => { clearStoredColor(STORAGE_ZIP_COLOR_KEY); setZipsColor(DEFAULT_ZIP_COLOR); });
       toggleMeasureCb.addEventListener("change", () => { measureVisible = toggleMeasureCb.checked; applyLayerStyles(); });
       opacityMeasureSlider.addEventListener("input", () => { measureOpacity = parseFloat(opacityMeasureSlider.value); opacityMeasureVal.textContent = `${Math.round(measureOpacity * 100)}%`; applyLayerStyles(); });
+      toggleLabelCitiesCb.addEventListener("change", () => { showCityLabels = toggleLabelCitiesCb.checked; applyLayerStyles(); });
+      toggleLabelZipsCb.addEventListener("change", () => { showZipLabels = toggleLabelZipsCb.checked; applyLayerStyles(); });
+      toggleLabelTractsCb.addEventListener("change", () => { showTractLabels = toggleLabelTractsCb.checked; applyLayerStyles(); });
+      toggleLabelBgsCb.addEventListener("change", () => { showBgLabels = toggleLabelBgsCb.checked; applyLayerStyles(); });
 
       function distanceMiles(a, b) {
         const toRad = (d) => (d * Math.PI) / 180;
@@ -1382,7 +1479,9 @@
 
       window.__dwZoomTo = function (lng, lat) { map.flyTo({ center: [lng, lat], zoom: 15 }); };
       function buildPopupHtml(p, lngLat) {
-        const activeVal = p[activeField] != null ? `<strong>${escapeHtml(formatFieldLabel(activeField))}:</strong> ${escapeHtml(p[activeField])}` : null;
+        const activeVal = activeField !== NO_DATA_FIELD && p[activeField] != null
+          ? `<strong>${escapeHtml(formatFieldLabel(activeField))}:</strong> ${escapeHtml(p[activeField])}`
+          : null;
         return [
           `<strong>${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</strong>`,
           activeField !== "Priority_Tier" && activeVal ? activeVal : null,
@@ -1410,6 +1509,8 @@
       }
 
       function addDataLayers() {
+        buildLabelCollections();
+
         if (!map.getSource("measure-data")) {
           map.addSource("measure-data", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
           map.addLayer({ id: "measure-circle-fill", type: "fill", source: "measure-data", filter: ["==", ["get", "kind"], "circle"], paint: { "fill-color": "#0055cc", "fill-opacity": 0.14 } });
@@ -1424,7 +1525,7 @@
 
         if (!map.getSource("blockgroups")) {
           map.addSource("blockgroups", { type: "geojson", data: { type: "FeatureCollection", features: currentFiltered } });
-          map.addLayer({ id: "bg-fill", type: "fill", source: "blockgroups", paint: { "fill-color": computeFillExpression(), "fill-opacity": bgsOpacity } });
+          map.addLayer({ id: "bg-fill", type: "fill", source: "blockgroups", paint: { "fill-color": computeFillExpression(), "fill-opacity": activeField === NO_DATA_FIELD ? 0 : bgsOpacity } });
           map.addLayer({ id: "bg-outline", type: "line", source: "blockgroups", paint: { "line-color": "#1f2937", "line-width": 0.9 } });
         } else {
           map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
@@ -1456,6 +1557,48 @@
           map.getSource("zips").setData(zipsFC);
         }
 
+        const hasGlyphs = Boolean(map.getStyle()?.glyphs);
+        const textFont = getStyleTextFont();
+
+        const upsertLabelLayer = (sourceId, layerId, dataFC, visible, color, size, minzoom = 0) => {
+          if (!map.getSource(sourceId)) {
+            map.addSource(sourceId, { type: "geojson", data: dataFC });
+          } else {
+            map.getSource(sourceId).setData(dataFC);
+          }
+          if (hasGlyphs && !map.getLayer(layerId)) {
+            map.addLayer({
+              id: layerId,
+              type: "symbol",
+              source: sourceId,
+              minzoom,
+              layout: {
+                visibility: visible ? "visible" : "none",
+                "text-field": ["get", "label"],
+                "text-font": textFont,
+                "text-size": size,
+                "text-allow-overlap": false
+              },
+              paint: {
+                "text-color": color,
+                "text-halo-color": "#ffffff",
+                "text-halo-width": 1.6
+              }
+            });
+          }
+        };
+
+        upsertLabelLayer("city-labels", "cities-label", cityLabelsFC, citiesVisible && showCityLabels, "#111827", 13, 9);
+        upsertLabelLayer("zip-labels", "zips-label", zipLabelsFC, zipsVisible && showZipLabels, zipsColor, 12, 10);
+        upsertLabelLayer("tract-labels", "tracts-label", tractLabelsFC, bgsVisible && showTractLabels, "#374151", 10, 11);
+        upsertLabelLayer("bg-labels", "bgs-label", bgLabelsFC, bgsVisible && showBgLabels, "#1f2937", 9, 12);
+
+        if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
+        if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
+        ["cities-label", "zips-label", "tracts-label", "bgs-label"].forEach((id) => {
+          if (map.getLayer(id)) map.moveLayer(id);
+        });
+
         bindLayerInteractions();
         applyLayerStyles();
         applyTerrainState();
@@ -1470,8 +1613,6 @@
           map.setStyle(STYLES[currentStyleKey], { diff: false });
           map.once("style.load", () => {
             addDataLayers();
-            if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
-            if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
             syncUrlState();
           });
         });
@@ -1495,15 +1636,63 @@
         tierSelect.innerHTML = '<option value="ALL">All Tiers</option>';
         order.filter((t) => present.has(t)).forEach((t) => { const opt = document.createElement("option"); opt.value = t; opt.textContent = t; tierSelect.appendChild(opt); });
       }
+
       function populateFieldSelect(headers) {
         const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal"]);
         const fields = headers.filter((h) => h && !skip.has(h));
+
+        const groups = {
+          "Demand & Priority": [],
+          "Households & Pets": [],
+          "Other Fields": []
+        };
+
+        fields.forEach((f) => {
+          const lower = f.toLowerCase();
+          if (lower.includes("priority") || lower.includes("demand") || lower.includes("lq") || lower.includes("score") || lower.includes("index") || lower.includes("tier")) {
+            groups["Demand & Priority"].push(f);
+          } else if (lower.includes("hh") || lower.includes("dog") || lower.includes("household") || lower.includes("pop") || lower.includes("income") || lower.includes("100k")) {
+            groups["Households & Pets"].push(f);
+          } else {
+            groups["Other Fields"].push(f);
+          }
+        });
+
         fieldSelect.innerHTML = "";
-        fields.forEach((f) => { const opt = document.createElement("option"); opt.value = f; opt.textContent = formatFieldLabel(f); fieldSelect.appendChild(opt); });
-        if (fields.includes(activeField)) fieldSelect.value = activeField;
-        else if (fields.includes("Priority_Tier")) { activeField = "Priority_Tier"; fieldSelect.value = "Priority_Tier"; }
-        else if (fields.length) { activeField = fields[0]; fieldSelect.value = activeField; }
+
+        const displayGroup = document.createElement("optgroup");
+        displayGroup.label = "Display";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = NO_DATA_FIELD;
+        noneOpt.textContent = "No Data (Unshaded)";
+        displayGroup.appendChild(noneOpt);
+        fieldSelect.appendChild(displayGroup);
+
+        Object.entries(groups).forEach(([label, list]) => {
+          if (!list.length) return;
+          list.sort((a, b) => formatFieldLabel(a).localeCompare(formatFieldLabel(b)));
+          const og = document.createElement("optgroup");
+          og.label = label;
+          list.forEach((f) => {
+            const opt = document.createElement("option");
+            opt.value = f;
+            opt.textContent = formatFieldLabel(f);
+            og.appendChild(opt);
+          });
+          fieldSelect.appendChild(og);
+        });
+
+        if (activeField === NO_DATA_FIELD || fields.includes(activeField)) {
+          fieldSelect.value = activeField;
+        } else if (fields.includes("Priority_Tier")) {
+          activeField = "Priority_Tier";
+          fieldSelect.value = "Priority_Tier";
+        } else {
+          activeField = NO_DATA_FIELD;
+          fieldSelect.value = NO_DATA_FIELD;
+        }
       }
+
       function highlightSidebarItem(id, scrollIntoView) {
         activeFeatureId = id;
         directoryList.querySelectorAll(".dir-item").forEach((el) => {
@@ -1530,7 +1719,7 @@
           if (selBg !== "ALL" && String(p.BG) !== selBg) return false;
           if (selTier !== "ALL" && p.Priority_Tier !== selTier) return false;
           if (query) {
-            const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier, p[activeField]].filter(Boolean).join(" ").toLowerCase();
+            const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier, activeField === NO_DATA_FIELD ? "" : p[activeField]].filter(Boolean).join(" ").toLowerCase();
             if (!hay.includes(query)) return false;
           }
           if (spatialBounds) {
@@ -1540,7 +1729,9 @@
           return true;
         });
 
+        buildLabelCollections();
         if (map.getSource("blockgroups")) map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
+        if (map.getSource("bg-labels")) map.getSource("bg-labels").setData(bgLabelsFC);
         spatialChip.classList.toggle("visible", Boolean(spatialBounds));
         if (spatialBounds) spatialChipText.textContent = `Area filter: ${currentFiltered.length} block groups`;
 
@@ -1555,7 +1746,10 @@
             const li = document.createElement("li");
             li.className = "dir-item" + (fid === activeFeatureId ? " active" : "");
             li.dataset.id = fid;
-            li.innerHTML = `<div class="dir-name">${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div><div class="dir-addr">${escapeHtml(formatFieldLabel(activeField))}: ${escapeHtml(p[activeField] ?? "—")}</div><div class="dir-meta">HH: ${escapeHtml(p.Total_HH || "—")} &middot; Est. Dog HHs: ${escapeHtml(p.Estimated_Dog_HHs || "—")}</div>`;
+            const fieldLine = activeField === NO_DATA_FIELD
+              ? "No Data (Unshaded)"
+              : `${escapeHtml(formatFieldLabel(activeField))}: ${escapeHtml(p[activeField] ?? "—")}`;
+            li.innerHTML = `<div class="dir-name">${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div><div class="dir-addr">${fieldLine}</div><div class="dir-meta">HH: ${escapeHtml(p.Total_HH || "—")} &middot; Est. Dog HHs: ${escapeHtml(p.Estimated_Dog_HHs || "—")}</div>`;
             li.addEventListener("click", () => focusFeature(f));
             directoryList.appendChild(li);
           });
@@ -1579,18 +1773,25 @@
       fieldSelect.addEventListener("change", () => { activeField = fieldSelect.value; applyFilters(false); });
       searchInput.addEventListener("input", () => applyFilters(false));
       resetBtn.addEventListener("click", () => {
-        tractSelect.value = "ALL"; populateBGs("ALL"); tierSelect.value = "ALL"; activeField = "Priority_Tier";
-        if (Array.from(fieldSelect.options).some((o) => o.value === "Priority_Tier")) fieldSelect.value = "Priority_Tier";
-        searchInput.value = ""; geocodeInput.value = ""; geocodeStatus.textContent = "";
+        tractSelect.value = "ALL";
+        populateBGs("ALL");
+        tierSelect.value = "ALL";
+        activeField = NO_DATA_FIELD;
+        fieldSelect.value = NO_DATA_FIELD;
+        searchInput.value = "";
+        geocodeInput.value = "";
+        geocodeStatus.textContent = "";
         if (geocodeMarker) { geocodeMarker.remove(); geocodeMarker = null; }
-        activeFeatureId = null; spatialBounds = null;
+        activeFeatureId = null;
+        spatialBounds = null;
         clearStoredColor(STORAGE_CITY_COLOR_KEY);
         clearStoredColor(STORAGE_ZIP_COLOR_KEY);
         citiesColor = DEFAULT_CITY_COLOR;
         zipsColor = DEFAULT_ZIP_COLOR;
         colorCitiesInput.value = citiesColor;
         colorZipsInput.value = zipsColor;
-        applyFilters(false); fitToAllData();
+        applyFilters(false);
+        fitToAllData();
       });
 
       function parseCSV(text) {
@@ -1626,9 +1827,7 @@
               throw new Error(`${url} -> invalid FeatureCollection`);
             }
             return { data: parsed, url };
-          } catch (err) {
-            lastErr = err;
-          }
+          } catch (err) { lastErr = err; }
         }
         throw lastErr || new Error("GeoJSON fetch failed");
       }
@@ -1664,20 +1863,16 @@
           const { data, url } = await fetchGeoJsonWithFallback(["/data/cities.geojson", "../data/cities.geojson", "./data/cities.geojson"]);
           citiesFC = data;
           console.log("Loaded cities from", url, "count:", citiesFC.features.length);
-          if (map.getSource("cities")) map.getSource("cities").setData(citiesFC);
         } catch (err) { console.error("Cities overlay error:", err); }
 
         try {
           const { data, url } = await fetchGeoJsonWithFallback(["/data/zips.geojson", "../data/zips.geojson", "./data/zips.geojson"]);
           zipsFC = data;
           console.log("Loaded zips from", url, "count:", zipsFC.features.length);
-          if (map.getSource("zips")) map.getSource("zips").setData(zipsFC);
         } catch (err) { console.error("ZIPs overlay error:", err); }
 
         applyFilters(false);
         addDataLayers();
-        if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
-        if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
         if (!hasUrlCamera) fitToAllData();
         syncEnabled = true;
         syncUrlState();
