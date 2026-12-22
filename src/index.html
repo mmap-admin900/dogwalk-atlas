@@ -98,6 +98,57 @@
     .controls select:disabled { background: #eceff3; color: #6b7280; cursor: not-allowed; }
     .control-row { display: flex; gap: 8px; }
     .control-row > div { flex: 1; }
+
+    .tier-multiselect { position: relative; }
+    .tier-btn {
+      width: 100%;
+      padding: 6px 8px;
+      font-size: 13px;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .tier-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+    }
+    .tier-menu.open { display: flex; }
+    .tier-option {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 6px;
+      border-radius: 3px;
+      font-size: 12px;
+      cursor: pointer;
+      text-transform: none !important;
+      letter-spacing: 0 !important;
+      font-weight: 500 !important;
+      color: var(--text) !important;
+      margin-bottom: 0 !important;
+    }
+    .tier-option:hover { background: #f0f4f8; }
+    .tier-option input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
+    .tier-swatch { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(0,0,0,0.25); flex-shrink: 0; }
+
     .geocoder-row { display: flex; gap: 5px; }
     .geocoder-row input { flex: 1; }
     #geocode-btn {
@@ -445,8 +496,14 @@
 
           <div class="control-row">
             <div>
-              <label for="tier-select">Priority Tier</label>
-              <select id="tier-select"><option value="ALL">All Tiers</option></select>
+              <label for="tier-btn">Priority Tier</label>
+              <div class="tier-multiselect" id="tier-multiselect">
+                <button type="button" class="tier-btn" id="tier-btn" aria-expanded="false">
+                  <span id="tier-btn-label">All Tiers</span>
+                  <span>&#9662;</span>
+                </button>
+                <div class="tier-menu" id="tier-menu" role="group" aria-label="Priority Tiers"></div>
+              </div>
             </div>
           </div>
 
@@ -608,6 +665,7 @@
       const STORAGE_ZIP_COLOR_KEY = "dw_zips_color";
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
+      const TIER_ORDER = ["Very High (VH)", "High (H)", "Moderate (Mod)", "Low", "Very Low (VL)"];
       const TIER_COLORS = {
         "Very High (VH)": "#1d4ed8",
         "High (H)": "#0ea5e9",
@@ -694,7 +752,10 @@
       const geocodeStatus = document.getElementById("geocode-status");
       const tractSelect = document.getElementById("tract-select");
       const bgSelect = document.getElementById("bg-select");
-      const tierSelect = document.getElementById("tier-select");
+      const tierMultiselect = document.getElementById("tier-multiselect");
+      const tierBtn = document.getElementById("tier-btn");
+      const tierBtnLabel = document.getElementById("tier-btn-label");
+      const tierMenu = document.getElementById("tier-menu");
       const fieldSelect = document.getElementById("field-select");
       const searchInput = document.getElementById("search-input");
       const resetBtn = document.getElementById("reset-btn");
@@ -755,6 +816,11 @@
 
       let allFeatures = [];
       let currentFiltered = [];
+      let selectedTiers = new Set(
+        initialTierParam && initialTierParam !== "ALL"
+          ? initialTierParam.split(",").map((s) => normalizeTier(s)).filter(Boolean)
+          : []
+      );
       let citiesFC = { type: "FeatureCollection", features: [] };
       let zipsFC = { type: "FeatureCollection", features: [] };
       let cityLabelsFC = { type: "FeatureCollection", features: [] };
@@ -968,7 +1034,7 @@
         if (currentStyleKey !== "positron") next.set("style", currentStyleKey);
         if (tractSelect.value && tractSelect.value !== "ALL") next.set("tract", tractSelect.value);
         if (bgSelect.value && bgSelect.value !== "ALL") next.set("bg", bgSelect.value);
-        if (tierSelect.value && tierSelect.value !== "ALL") next.set("tier", tierSelect.value);
+        if (selectedTiers.size) next.set("tier", [...selectedTiers].join(","));
         if (activeField && activeField !== "Priority_Tier") next.set("field", activeField);
         if (citiesColor !== DEFAULT_CITY_COLOR) next.set("cCol", citiesColor);
         if (zipsColor !== DEFAULT_ZIP_COLOR) next.set("zCol", zipsColor);
@@ -1318,8 +1384,10 @@
           if (activeField === NO_DATA_FIELD) {
             rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:transparent;"></span><span>No Data (Unshaded)</span></div>`);
           } else if (activeField === "Priority_Tier") {
-            Object.entries(TIER_COLORS).forEach(([label, color]) => {
-              rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:${color};opacity:${bgsOpacity};"></span><span>${label}</span></div>`);
+            TIER_ORDER.forEach((label) => {
+              const color = TIER_COLORS[label];
+              const dimmed = selectedTiers.size && !selectedTiers.has(label) ? "opacity:0.25;" : `opacity:${bgsOpacity};`;
+              rows.push(`<div class="legend-row"><span class="legend-swatch-poly" style="background:${color};${dimmed}"></span><span>${label}</span></div>`);
             });
           } else if (activeFieldBreaks && activeFieldBreaks.length === 6) {
             for (let i = 0; i < 5; i++) {
@@ -1682,12 +1750,71 @@
         bgs.forEach((b) => { const opt = document.createElement("option"); opt.value = b; opt.textContent = b; bgSelect.appendChild(opt); });
         bgSelect.disabled = bgs.length === 0;
       }
-      function populateTiers() {
-        const order = ["Very High (VH)", "High (H)", "Moderate (Mod)", "Low", "Very Low (VL)"];
-        const present = new Set(allFeatures.map((f) => f.properties.Priority_Tier).filter(Boolean));
-        tierSelect.innerHTML = '<option value="ALL">All Tiers</option>';
-        order.filter((t) => present.has(t)).forEach((t) => { const opt = document.createElement("option"); opt.value = t; opt.textContent = t; tierSelect.appendChild(opt); });
+
+      function syncTierButtonLabel() {
+        if (!selectedTiers.size) {
+          tierBtnLabel.textContent = "All Tiers";
+        } else if (selectedTiers.size === 1) {
+          tierBtnLabel.textContent = `✓ ${[...selectedTiers][0]}`;
+        } else {
+          tierBtnLabel.textContent = `✓ ${selectedTiers.size} tiers selected`;
+        }
       }
+
+      function populateTiers() {
+        const present = new Set(allFeatures.map((f) => f.properties.Priority_Tier).filter(Boolean));
+        const tiers = TIER_ORDER.filter((t) => present.has(t));
+        selectedTiers = new Set([...selectedTiers].filter((t) => tiers.includes(t)));
+
+        tierMenu.innerHTML = "";
+
+        const allLabel = document.createElement("label");
+        allLabel.className = "tier-option";
+        const allCb = document.createElement("input");
+        allCb.type = "checkbox";
+        allCb.checked = selectedTiers.size === 0;
+        allCb.addEventListener("change", () => {
+          selectedTiers.clear();
+          populateTiers();
+          applyFilters(false);
+        });
+        allLabel.append(allCb, document.createTextNode("All Tiers"));
+        tierMenu.appendChild(allLabel);
+
+        tiers.forEach((t) => {
+          const lbl = document.createElement("label");
+          lbl.className = "tier-option";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = selectedTiers.has(t);
+          cb.addEventListener("change", () => {
+            if (cb.checked) selectedTiers.add(t);
+            else selectedTiers.delete(t);
+            populateTiers();
+            applyFilters(false);
+          });
+          const swatch = document.createElement("span");
+          swatch.className = "tier-swatch";
+          swatch.style.background = TIER_COLORS[t] || "#d1d5db";
+          lbl.append(cb, swatch, document.createTextNode(t));
+          tierMenu.appendChild(lbl);
+        });
+
+        syncTierButtonLabel();
+      }
+
+      tierBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const open = !tierMenu.classList.contains("open");
+        tierMenu.classList.toggle("open", open);
+        tierBtn.setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        if (!tierMultiselect.contains(e.target)) {
+          tierMenu.classList.remove("open");
+          tierBtn.setAttribute("aria-expanded", "false");
+        }
+      });
 
       function populateFieldSelect(headers) {
         const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal", "__tierKey"]);
@@ -1764,13 +1891,13 @@
       }
 
       function applyFilters(fitMapBounds) {
-        const selTract = tractSelect.value, selBg = bgSelect.value, selTier = tierSelect.value, query = searchInput.value.trim().toLowerCase();
+        const selTract = tractSelect.value, selBg = bgSelect.value, query = searchInput.value.trim().toLowerCase();
         attachNumericValues();
         currentFiltered = allFeatures.filter((f) => {
           const p = f.properties || {};
           if (selTract !== "ALL" && String(p.Tract) !== selTract) return false;
           if (selBg !== "ALL" && String(p.BG) !== selBg) return false;
-          if (selTier !== "ALL" && p.Priority_Tier !== selTier) return false;
+          if (selectedTiers.size && !selectedTiers.has(p.Priority_Tier)) return false;
           if (query) {
             const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier, activeField === NO_DATA_FIELD ? "" : p[activeField]].filter(Boolean).join(" ").toLowerCase();
             if (!hay.includes(query)) return false;
@@ -1822,7 +1949,6 @@
 
       tractSelect.addEventListener("change", () => { populateBGs(tractSelect.value); applyFilters(true); });
       bgSelect.addEventListener("change", () => applyFilters(true));
-      tierSelect.addEventListener("change", () => applyFilters(false));
       fieldSelect.addEventListener("change", () => {
         activeField = fieldSelect.value;
         applyFilters(false);
@@ -1835,7 +1961,8 @@
       resetBtn.addEventListener("click", () => {
         tractSelect.value = "ALL";
         populateBGs("ALL");
-        tierSelect.value = "ALL";
+        selectedTiers.clear();
+        populateTiers();
         activeField = NO_DATA_FIELD;
         fieldSelect.value = NO_DATA_FIELD;
         searchInput.value = "";
@@ -1931,10 +2058,10 @@
             })
             .filter(Boolean);
 
-          populateTracts(); populateTiers(); populateFieldSelect(headers);
+          populateTracts(); populateFieldSelect(headers);
           if (initialTractParam !== "ALL") { tractSelect.value = initialTractParam; populateBGs(initialTractParam); }
           if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
-          if (initialTierParam !== "ALL") tierSelect.value = initialTierParam;
+          populateTiers();
           if (initialQueryParam) searchInput.value = initialQueryParam;
         } catch (err) {
           console.error("Block groups/CSV init error:", err);
