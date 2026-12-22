@@ -624,6 +624,24 @@
         try { localStorage.removeItem(key); } catch {}
       }
 
+      function normalizeTier(raw) {
+        const s = String(raw ?? "").trim().toLowerCase();
+        if (!s) return "";
+        if (s.includes("very high") || s === "vh" || s.includes("(vh)")) return "Very High (VH)";
+        if (s.includes("very low") || s === "vl" || s.includes("(vl)")) return "Very Low (VL)";
+        if (s.startsWith("high") || s === "h" || s.includes("(h)")) return "High (H)";
+        if (s.includes("mod")) return "Moderate (Mod)";
+        if (s === "low" || s.startsWith("low ")) return "Low";
+        return String(raw).trim();
+      }
+
+      function normalizeIdKey(raw) {
+        const s = String(raw ?? "").trim();
+        if (!s) return "";
+        const m = s.match(/(\d{12})$/);
+        return m ? m[1] : s;
+      }
+
       const initialStyle = STYLES[params.get("style")] ? params.get("style") : "positron";
       const initialTractParam = params.get("tract") || "ALL";
       const initialBgParam = params.get("bg") || "ALL";
@@ -1248,12 +1266,13 @@
         if (activeField === "Priority_Tier") {
           activeFieldBreaks = null;
           return [
-            "match", ["coalesce", ["to-string", ["get", "Priority_Tier"]], ""],
-            "Very High (VH)", "#1d4ed8",
-            "High (H)", "#0ea5e9",
-            "Moderate (Mod)", "#10b981",
-            "Low", "#f59e0b",
-            "Very Low (VL)", "#9ca3af",
+            "match",
+            ["coalesce", ["to-string", ["get", "Priority_Tier"]], ""],
+            "Very High (VH)", TIER_COLORS["Very High (VH)"],
+            "High (H)", TIER_COLORS["High (H)"],
+            "Moderate (Mod)", TIER_COLORS["Moderate (Mod)"],
+            "Low", TIER_COLORS["Low"],
+            "Very Low (VL)", TIER_COLORS["Very Low (VL)"],
             "#d1d5db"
           ];
         }
@@ -1854,12 +1873,23 @@
           ]);
           const { headers, data: sheetRows } = parseCSV(csvText);
           const dataById = {};
-          sheetRows.forEach((r) => { if (r.GEO_ID) dataById[r.GEO_ID] = r; });
+          sheetRows.forEach((r) => {
+            const rawKey = (r.GEO_ID || r.GEOIDFQ || r.GEOID || "").trim();
+            if (!rawKey) return;
+            dataById[rawKey] = r;
+            dataById[normalizeIdKey(rawKey)] = r;
+          });
           allFeatures = (geomFC.features || [])
             .map((f) => {
-              const id = (f.properties && (f.properties.GEOIDFQ || f.properties.GEO_ID)) || "";
-              const attrs = dataById[id];
-              return attrs ? { type: "Feature", geometry: f.geometry, properties: attrs } : null;
+              const p = f.properties || {};
+              const rawId = (p.GEO_ID || p.GEOIDFQ || p.GEOID || "").trim();
+              const attrs = dataById[rawId] || dataById[normalizeIdKey(rawId)];
+              if (!attrs) return null;
+              const normalizedAttrs = {
+                ...attrs,
+                Priority_Tier: normalizeTier(attrs.Priority_Tier)
+              };
+              return { type: "Feature", geometry: f.geometry, properties: normalizedAttrs };
             })
             .filter(Boolean);
 
