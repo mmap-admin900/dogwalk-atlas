@@ -233,7 +233,7 @@
       display: none;
       flex-direction: column;
       gap: 8px;
-      min-width: 230px;
+      min-width: 226px;
       padding: 10px;
       background: rgba(255, 255, 255, 0.97);
       border: 1px solid var(--border-strong);
@@ -289,11 +289,11 @@
       position: absolute;
       top: 56px;
       right: 10px;
-      bottom: 278px;
+      bottom: 272px;
       z-index: 4;
       display: none;
       flex-direction: column;
-      width: 260px;
+      width: 226px;
       background: rgba(255, 255, 255, 0.98);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
@@ -306,11 +306,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 7px 10px;
+      gap: 6px;
+      padding: 7px 9px;
       font-weight: 700;
       background: var(--surface-alt);
       border-bottom: 1px solid #e5e7eb;
     }
+    #inspector-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #inspector-close-btn {
       border: 0;
       background: transparent;
@@ -318,9 +320,10 @@
       color: var(--text-muted);
       font-size: 16px;
       line-height: 1;
+      flex-shrink: 0;
     }
     #inspector-body {
-      padding: 8px 10px;
+      padding: 7px 9px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
@@ -328,14 +331,15 @@
     }
     .ip-row {
       display: flex;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 8px;
       padding-bottom: 4px;
       border-bottom: 1px solid #f1f3f5;
     }
     .ip-row:last-child { border-bottom: 0; padding-bottom: 0; }
-    .ip-key { color: var(--text-muted); font-weight: 600; flex-shrink: 0; }
-    .ip-val { color: var(--text); text-align: right; word-break: break-word; }
+    .ip-key { flex: 0 1 48%; min-width: 0; color: var(--text-muted); font-weight: 600; overflow-wrap: anywhere; }
+    .ip-val { flex: 1 1 52%; min-width: 0; color: var(--text); text-align: right; overflow-wrap: anywhere; }
 
     #map-legend {
       position: absolute;
@@ -343,7 +347,7 @@
       bottom: 40px;
       z-index: 4;
       min-width: 170px;
-      max-width: 260px;
+      max-width: 226px;
       padding: 8px 10px;
       background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border-strong);
