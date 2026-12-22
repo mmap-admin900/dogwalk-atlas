@@ -1229,8 +1229,11 @@
       });
 
       function attachNumericValues() {
-        if (activeField === "Priority_Tier" || activeField === NO_DATA_FIELD) return;
         allFeatures.forEach((f) => {
+          if (activeField === "Priority_Tier" || activeField === NO_DATA_FIELD) {
+            delete f.properties.__numVal;
+            return;
+          }
           const n = parseNumeric(f.properties[activeField]);
           if (Number.isFinite(n)) f.properties.__numVal = n;
           else delete f.properties.__numVal;
@@ -1289,14 +1292,14 @@
       }
 
       function applyLayerStyles() {
-        if (!map.getStyle()) {
-          updateLegend();
-          return;
-        }
+        updateLegend();
+        if (!map.getStyle()) return;
+
         const isUnshaded = activeField === NO_DATA_FIELD;
         if (map.getLayer("bg-fill")) {
-          map.setLayoutProperty("bg-fill", "visibility", bgsVisible && !isUnshaded ? "visible" : "none");
-          if (!isUnshaded) {
+          const showFill = bgsVisible && !isUnshaded;
+          map.setLayoutProperty("bg-fill", "visibility", showFill ? "visible" : "none");
+          if (showFill) {
             attachNumericValues();
             map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
             map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
@@ -1335,7 +1338,6 @@
         if (map.getLayer("measure-radius-center")) map.setPaintProperty("measure-radius-center", "circle-opacity", Number(measureOpacity));
         if (map.getLayer("measure-line")) map.setPaintProperty("measure-line", "line-opacity", Number(measureOpacity));
         if (map.getLayer("measure-points")) map.setPaintProperty("measure-points", "circle-opacity", Number(measureOpacity));
-        updateLegend();
       }
 
       function setCitiesColor(nextColor) {
@@ -1778,14 +1780,10 @@
       fieldSelect.addEventListener("change", () => {
         activeField = fieldSelect.value;
         applyFilters(false);
-        if (map.getLayer("bg-fill")) {
-          const showFill = bgsVisible && activeField !== NO_DATA_FIELD;
-          map.setLayoutProperty("bg-fill", "visibility", showFill ? "visible" : "none");
-          if (showFill) {
-            map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
-            map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
-          }
+        if (map.getSource("blockgroups")) {
+          map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
         }
+        applyLayerStyles();
       });
       searchInput.addEventListener("input", () => applyFilters(false));
       resetBtn.addEventListener("click", () => {
