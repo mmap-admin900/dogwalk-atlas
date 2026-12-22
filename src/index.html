@@ -145,7 +145,7 @@
       position: absolute;
       top: 10px;
       right: 10px;
-      z-index: 5;
+      z-index: 6;
       background: var(--surface);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
@@ -227,9 +227,9 @@
 
     #measure-panel {
       position: absolute;
-      top: 50px;
+      top: 56px;
       right: 10px;
-      z-index: 6;
+      z-index: 7;
       display: none;
       flex-direction: column;
       gap: 8px;
@@ -287,13 +287,13 @@
 
     #inspector-panel {
       position: absolute;
+      top: 56px;
       right: 10px;
-      bottom: 245px;
-      z-index: 5;
+      bottom: 278px;
+      z-index: 4;
       display: none;
       flex-direction: column;
-      width: 250px;
-      max-height: calc(100vh - 300px);
+      width: 260px;
       background: rgba(255, 255, 255, 0.98);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
@@ -340,10 +340,10 @@
     #map-legend {
       position: absolute;
       right: 10px;
-      bottom: 30px;
+      bottom: 40px;
       z-index: 4;
       min-width: 170px;
-      max-width: 230px;
+      max-width: 260px;
       padding: 8px 10px;
       background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border-strong);
@@ -650,7 +650,7 @@
 
       function normalizeTier(raw) {
         const s = String(raw ?? "").trim().toLowerCase();
-        if (!s) return "";
+        if (!s) return "Very Low (VL)";
         if (s.includes("very high") || s === "vh" || s.includes("(vh)")) return "Very High (VH)";
         if (s.includes("very low") || s === "vl" || s.includes("(vl)")) return "Very Low (VL)";
         if (s.startsWith("high") || s === "h" || s.includes("(h)")) return "High (H)";
@@ -813,7 +813,7 @@
         if (!props) return;
         const titleParts = [props.BG, props.Tract ? `Tract ${props.Tract}` : null].filter(Boolean);
         inspectorTitle.textContent = titleParts.length ? titleParts.join(" · ") : "Selected Feature";
-        const entries = Object.entries(props).filter(([k]) => k !== "__numVal");
+        const entries = Object.entries(props).filter(([k]) => !k.startsWith("__"));
         inspectorBody.innerHTML = entries
           .map(([k, v]) =>
             `<div class="ip-row"><span class="ip-key">${escapeHtml(formatFieldLabel(k))}</span><span class="ip-val">${escapeHtml(v === "" || v == null ? "—" : v)}</span></div>`
@@ -1288,13 +1288,12 @@
         if (activeField === "Priority_Tier") {
           activeFieldBreaks = null;
           return [
-            "match",
-            ["coalesce", ["to-string", ["get", "Priority_Tier"]], ""],
-            "Very High (VH)", TIER_COLORS["Very High (VH)"],
-            "High (H)", TIER_COLORS["High (H)"],
-            "Moderate (Mod)", TIER_COLORS["Moderate (Mod)"],
-            "Low", TIER_COLORS["Low"],
-            "Very Low (VL)", TIER_COLORS["Very Low (VL)"],
+            "case",
+            ["==", ["get", "__tierKey"], "VH"], TIER_COLORS["Very High (VH)"],
+            ["==", ["get", "__tierKey"], "H"], TIER_COLORS["High (H)"],
+            ["==", ["get", "__tierKey"], "MOD"], TIER_COLORS["Moderate (Mod)"],
+            ["==", ["get", "__tierKey"], "LOW"], TIER_COLORS["Low"],
+            ["==", ["get", "__tierKey"], "VL"], TIER_COLORS["Very Low (VL)"],
             "#d1d5db"
           ];
         }
@@ -1687,7 +1686,7 @@
       }
 
       function populateFieldSelect(headers) {
-        const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal"]);
+        const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal", "__tierKey"]);
         const fields = headers.filter((h) => h && !skip.has(h));
 
         const groups = {
@@ -1890,6 +1889,14 @@
         throw lastErr || new Error("GeoJSON fetch failed");
       }
 
+      function tierToKey(tier) {
+        if (tier === "Very High (VH)") return "VH";
+        if (tier === "High (H)") return "H";
+        if (tier === "Moderate (Mod)") return "MOD";
+        if (tier === "Low") return "LOW";
+        return "VL";
+      }
+
       async function init() {
         try {
           const [{ data: geomFC }, csvText] = await Promise.all([
@@ -1910,9 +1917,11 @@
               const rawId = (p.GEO_ID || p.GEOIDFQ || p.GEOID || "").trim();
               const attrs = dataById[rawId] || dataById[normalizeIdKey(rawId)];
               if (!attrs) return null;
+              const tier = normalizeTier(attrs.Priority_Tier);
               const normalizedAttrs = {
                 ...attrs,
-                Priority_Tier: normalizeTier(attrs.Priority_Tier)
+                Priority_Tier: tier,
+                __tierKey: tierToKey(tier)
               };
               return { type: "Feature", geometry: f.geometry, properties: normalizedAttrs };
             })
