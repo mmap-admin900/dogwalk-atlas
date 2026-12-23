@@ -2034,15 +2034,18 @@
         if (!map.getStyle()) return;
 
         const isUnshaded = activeField === NO_DATA_FIELD;
-        if (map.getLayer("bg-fill")) {
-          const showFill = bgsVisible && !isUnshaded;
-          map.setLayoutProperty("bg-fill", "visibility", showFill ? "visible" : "none");
-          if (showFill) {
-            attachNumericValues();
-            map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
-            map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
-          }
-        }
+     if (map.getLayer("bg-fill")) {
+  const showFill = bgsVisible && !isUnshaded;
+  map.setLayoutProperty("bg-fill", "visibility", bgsVisible ? "visible" : "none");
+  if (showFill) {
+    attachNumericValues();
+    map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
+    map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
+  } else {
+    map.setPaintProperty("bg-fill", "fill-color", "rgba(0,0,0,0)");
+    map.setPaintProperty("bg-fill", "fill-opacity", 0);
+  }
+}
         if (map.getLayer("bg-outline")) {
           map.setLayoutProperty("bg-outline", "visibility", bgsVisible ? "visible" : "none");
           map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, Number(bgsOpacity) + 0.25));
