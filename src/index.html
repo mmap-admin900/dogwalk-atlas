@@ -2034,7 +2034,7 @@
         if (!map.getStyle()) return;
 
         const isUnshaded = activeField === NO_DATA_FIELD;
-     if (map.getLayer("bg-fill")) {
+if (map.getLayer("bg-fill")) {
   const showFill = bgsVisible && !isUnshaded;
   map.setLayoutProperty("bg-fill", "visibility", bgsVisible ? "visible" : "none");
   if (showFill) {
