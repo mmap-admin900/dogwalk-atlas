@@ -639,6 +639,8 @@
                 <button type="button" class="v-btn" id="undo-draft-btn">Undo</button>
                 <button type="button" class="v-btn" id="clear-draft-btn">Clear Draft</button>
                 <button type="button" class="v-btn" id="export-versions-btn">Export JSON</button>
+                <button type="button" class="v-btn" id="import-versions-btn">Import JSON</button>
+                <input type="file" id="import-versions-file" accept=".json,application/json" style="display:none;" />
               </div>
             </div>
           </div>
@@ -975,6 +977,8 @@
       const undoDraftBtn = document.getElementById("undo-draft-btn");
       const clearDraftBtn = document.getElementById("clear-draft-btn");
       const exportVersionsBtn = document.getElementById("export-versions-btn");
+      const importVersionsBtn = document.getElementById("import-versions-btn");
+      const importVersionsFile = document.getElementById("import-versions-file");
       const editBanner = document.getElementById("edit-banner");
       const editBannerText = document.getElementById("edit-banner-text");
       const editBannerSaveBtn = document.getElementById("edit-banner-save-btn");
@@ -1179,6 +1183,7 @@
         if (!selectionEditMode) draftScope = nextScope;
         updateScopeButtons();
         updateVersionUI();
+        applyLayerStyles();
       }
 
       scopeBgBtn.addEventListener("click", () => setPreselectScope("BG"));
@@ -1194,12 +1199,17 @@
           } else {
             draftScope = preselectScope;
           }
+          if (!bgsVisible) {
+            bgsVisible = true;
+            toggleBgsCb.checked = true;
+          }
           map.getCanvas().style.cursor = "crosshair";
           showToast(`Click polygons to add/remove ${draftScope} draft items`);
         } else {
           map.getCanvas().style.cursor = "";
         }
         updateVersionUI();
+        applyLayerStyles();
       }
 
       toggleEditBtn.addEventListener("click", () => setSelectionEditMode(!selectionEditMode));
@@ -1232,6 +1242,7 @@
         showToast(`Captured ${draftIds.size} ${draftScope} items into draft`);
         updateVersionUI();
         renderDirectoryList();
+        applyLayerStyles();
       });
 
       addVisibleBtn.addEventListener("click", () => {
@@ -1242,6 +1253,7 @@
         });
         updateVersionUI();
         renderDirectoryList();
+        applyLayerStyles();
       });
 
       removeVisibleBtn.addEventListener("click", () => {
@@ -1252,6 +1264,7 @@
         });
         updateVersionUI();
         renderDirectoryList();
+        applyLayerStyles();
       });
 
       undoDraftBtn.addEventListener("click", () => {
@@ -1261,6 +1274,7 @@
         draftIds = new Set(prev.ids);
         updateVersionUI();
         renderDirectoryList();
+        applyLayerStyles();
       });
 
       clearDraftBtn.addEventListener("click", () => {
@@ -1268,6 +1282,7 @@
         draftIds.clear();
         updateVersionUI();
         renderDirectoryList();
+        applyLayerStyles();
       });
 
       function saveVersionRecord(asNew) {
@@ -1329,6 +1344,63 @@
 
       exportVersionsBtn.addEventListener("click", () => {
         triggerDownload("selection-versions.json", JSON.stringify(savedVersions, null, 2), "application/json");
+      });
+
+      importVersionsBtn.addEventListener("click", () => {
+        importVersionsFile.value = "";
+        importVersionsFile.click();
+      });
+
+      importVersionsFile.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.versions) ? parsed.versions : null);
+          if (!incoming) {
+            showToast("Invalid versions JSON file");
+            return;
+          }
+          const sanitized = incoming
+            .filter((v) => v && typeof v === "object")
+            .map((v, i) => {
+              const scope = v.scope === "CT" ? "CT" : "BG";
+              const ids = Array.isArray(v.ids)
+                ? [...new Set(v.ids.map((x) => String(x ?? "").trim()).filter(Boolean))]
+                : [];
+              const nowIso = new Date().toISOString();
+              return {
+                id: String(v.id || `ver_imp_${Date.now()}_${i}`),
+                name: String(v.name || `Imported Version ${i + 1}`),
+                notes: String(v.notes || ""),
+                scope,
+                ids,
+                createdAt: String(v.createdAt || nowIso),
+                updatedAt: String(v.updatedAt || nowIso)
+              };
+            });
+
+          const byId = new Map(savedVersions.map((v) => [v.id, v]));
+          sanitized.forEach((v) => byId.set(v.id, v));
+          savedVersions = [...byId.values()];
+          persistVersions();
+
+          if (sanitized.length) {
+            activeVersionId = sanitized[0].id;
+            preselectScope = sanitized[0].scope;
+            draftScope = sanitized[0].scope;
+            draftIds = new Set(sanitized[0].ids);
+            versionNameInput.value = sanitized[0].name;
+            versionNotesInput.value = sanitized[0].notes || "";
+            updateScopeButtons();
+          }
+          updateVersionUI();
+          applyFilters(false);
+          showToast(`Imported ${sanitized.length} version(s)`);
+        } catch {
+          showToast("Failed to parse JSON backup");
+        }
       });
 
       versionSelect.addEventListener("change", () => {
@@ -1472,7 +1544,6 @@
           return a.localeCompare(b);
         });
 
-        // Deduplicate tract-level disability rate when viewing CT-level selection
         const dedupRowsForField = (field) => {
           if (ver && ver.scope === "CT" && field === "CT_Pct_Disability") {
             const seen = new Set();
@@ -2029,26 +2100,39 @@
         map.getSource("draft-selection").setData({ type: "FeatureCollection", features: draftFeatures });
       }
 
+      function updateFullBoundaryLayer() {
+        if (!map.getSource("all-boundaries")) return;
+        map.getSource("all-boundaries").setData({ type: "FeatureCollection", features: allFeatures });
+      }
+
       function applyLayerStyles() {
         updateLegend();
         if (!map.getStyle()) return;
 
         const isUnshaded = activeField === NO_DATA_FIELD;
-if (map.getLayer("bg-fill")) {
-  const showFill = bgsVisible && !isUnshaded;
-  map.setLayoutProperty("bg-fill", "visibility", bgsVisible ? "visible" : "none");
-  if (showFill) {
-    attachNumericValues();
-    map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
-    map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
-  } else {
-    map.setPaintProperty("bg-fill", "fill-color", "rgba(0,0,0,0)");
-    map.setPaintProperty("bg-fill", "fill-opacity", 0);
-  }
-}
+        if (map.getLayer("bg-fill")) {
+          const showFill = bgsVisible && !isUnshaded;
+          map.setLayoutProperty("bg-fill", "visibility", bgsVisible ? "visible" : "none");
+          if (showFill) {
+            attachNumericValues();
+            map.setPaintProperty("bg-fill", "fill-color", computeFillExpression());
+            map.setPaintProperty("bg-fill", "fill-opacity", Number(bgsOpacity));
+          } else {
+            map.setPaintProperty("bg-fill", "fill-color", "rgba(0,0,0,0)");
+            map.setPaintProperty("bg-fill", "fill-opacity", 0);
+          }
+        }
         if (map.getLayer("bg-outline")) {
           map.setLayoutProperty("bg-outline", "visibility", bgsVisible ? "visible" : "none");
           map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, Number(bgsOpacity) + 0.25));
+        }
+
+        const editBoundaryVis = (selectionEditMode || draftIds.size > 0) && bgsVisible ? "visible" : "none";
+        if (map.getLayer("all-bg-outline")) {
+          map.setLayoutProperty("all-bg-outline", "visibility", editBoundaryVis);
+        }
+        if (map.getLayer("bg-hit")) {
+          map.setLayoutProperty("bg-hit", "visibility", selectionEditMode && bgsVisible ? "visible" : "none");
         }
 
         const dVis = (selectionEditMode || draftIds.size > 0) && bgsVisible ? "visible" : "none";
@@ -2253,15 +2337,25 @@ if (map.getLayer("bg-fill")) {
         else draftIds.add(key);
         updateVersionUI();
         renderDirectoryList();
+        applyLayerStyles();
       }
 
       let layerEventsBound = false;
       function bindLayerInteractions() {
         if (layerEventsBound) return;
         layerEventsBound = true;
+
+        map.on("click", "bg-hit", (e) => {
+          if (measureMode || boxSelectMode || contextZoomMode || !selectionEditMode) return;
+          const f = e.features && e.features[0];
+          if (!f) return;
+          toggleDraftFeature(f.properties || {});
+        });
+
         map.on("click", "bg-fill", (e) => {
           if (measureMode || boxSelectMode || contextZoomMode) return;
-          const f = e.features[0];
+          const f = e.features && e.features[0];
+          if (!f) return;
           if (selectionEditMode) {
             toggleDraftFeature(f.properties || {});
             return;
@@ -2271,8 +2365,15 @@ if (map.getLayer("bg-fill")) {
           if (activePopup) activePopup.remove();
           activePopup = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(buildPopupHtml(f.properties, e.lngLat)).addTo(map);
         });
-        map.on("mouseenter", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = selectionEditMode ? "crosshair" : "pointer"; });
-        map.on("mouseleave", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = ""; });
+
+        ["bg-hit", "bg-fill"].forEach((layerId) => {
+          map.on("mouseenter", layerId, () => {
+            if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = selectionEditMode ? "crosshair" : "pointer";
+          });
+          map.on("mouseleave", layerId, () => {
+            if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = "";
+          });
+        });
       }
 
       function addDataLayers() {
@@ -2289,6 +2390,26 @@ if (map.getLayer("bg-fill")) {
         }
 
         attachNumericValues();
+
+        if (!map.getSource("all-boundaries")) {
+          map.addSource("all-boundaries", { type: "geojson", data: { type: "FeatureCollection", features: allFeatures } });
+          map.addLayer({
+            id: "all-bg-outline",
+            type: "line",
+            source: "all-boundaries",
+            layout: { visibility: "none" },
+            paint: { "line-color": "#64748b", "line-width": 1.1, "line-dasharray": [2, 1.5] }
+          });
+          map.addLayer({
+            id: "bg-hit",
+            type: "fill",
+            source: "all-boundaries",
+            layout: { visibility: "none" },
+            paint: { "fill-color": "rgba(0,0,0,0)", "fill-opacity": 0.001 }
+          });
+        } else {
+          updateFullBoundaryLayer();
+        }
 
         if (!map.getSource("blockgroups")) {
           map.addSource("blockgroups", { type: "geojson", data: { type: "FeatureCollection", features: currentFiltered } });
@@ -2367,7 +2488,9 @@ if (map.getLayer("bg-fill")) {
         upsertLabelLayer("tract-labels", "tracts-label", tractLabelsFC, bgsVisible && showTractLabels, "#374151", 10, 11);
         upsertLabelLayer("bg-labels", "bgs-label", bgLabelsFC, bgsVisible && showBgLabels, "#1f2937", 9, 12);
 
+        if (map.getLayer("all-bg-outline")) map.moveLayer("all-bg-outline");
         if (map.getLayer("draft-outline")) map.moveLayer("draft-outline");
+        if (map.getLayer("bg-hit")) map.moveLayer("bg-hit");
         if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
         if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
         ["cities-label", "zips-label", "tracts-label", "bgs-label"].forEach((id) => {
@@ -2605,6 +2728,7 @@ if (map.getLayer("bg-fill")) {
         buildLabelCollections();
         if (map.getSource("blockgroups")) map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
         if (map.getSource("bg-labels")) map.getSource("bg-labels").setData(bgLabelsFC);
+        updateFullBoundaryLayer();
 
         renderDirectoryList();
 
