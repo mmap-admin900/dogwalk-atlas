@@ -924,14 +924,14 @@
       let citiesVisible = true;
       let citiesOpacity = 0.95;
       let citiesColor =
-        (isHexColor(params.get("cCol")) && params.get("cCol").toLowerCase()) ||
         readStoredColor(STORAGE_CITY_COLOR_KEY) ||
+        (isHexColor(params.get("cCol")) && params.get("cCol").toLowerCase()) ||
         DEFAULT_CITY_COLOR;
       let zipsVisible = true;
       let zipsOpacity = 0.85;
       let zipsColor =
-        (isHexColor(params.get("zCol")) && params.get("zCol").toLowerCase()) ||
         readStoredColor(STORAGE_ZIP_COLOR_KEY) ||
+        (isHexColor(params.get("zCol")) && params.get("zCol").toLowerCase()) ||
         DEFAULT_ZIP_COLOR;
       let measureVisible = true;
       let measureOpacity = 1;
