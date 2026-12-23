@@ -147,7 +147,6 @@
     }
     .tier-option:hover { background: #f0f4f8; }
     .tier-option input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
-    .tier-swatch { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(0,0,0,0.25); flex-shrink: 0; }
 
     .geocoder-row { display: flex; gap: 5px; }
     .geocoder-row input { flex: 1; }
@@ -166,9 +165,22 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       font-size: 12px;
       color: var(--text-muted);
     }
+    .filter-actions-btns { display: flex; gap: 5px; }
+    #open-totals-btn {
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      border-radius: var(--radius);
+      cursor: pointer;
+    }
+    #open-totals-btn:hover { background: #e8f0fe; }
     #reset-btn {
       padding: 4px 10px;
       font-size: 12px;
@@ -336,7 +348,7 @@
     .lp-label-grid label { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
     .lp-divider { border: 0; border-top: 1px solid #e2e5ea; }
 
-    #inspector-panel {
+    .right-data-panel {
       position: absolute;
       top: 56px;
       right: 10px;
@@ -352,7 +364,7 @@
       font-size: 11px;
       overflow: hidden;
     }
-    #inspector-panel.open { display: flex; }
+    .right-data-panel.open { display: flex; }
     .ip-header {
       display: flex;
       align-items: center;
@@ -363,8 +375,22 @@
       background: var(--surface-alt);
       border-bottom: 1px solid #e5e7eb;
     }
-    #inspector-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #inspector-close-btn {
+    .ip-title-wrap { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .ip-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ip-sub { font-size: 10px; font-weight: 500; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ip-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .ip-swap-btn {
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--primary);
+      border-radius: 3px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ip-swap-btn:hover { background: #e8f0fe; }
+    .ip-close-btn {
       border: 0;
       background: transparent;
       cursor: pointer;
@@ -373,13 +399,24 @@
       line-height: 1;
       flex-shrink: 0;
     }
-    #inspector-body {
+    .ip-body {
       padding: 7px 9px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 5px;
     }
+    .ip-section-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      margin-top: 3px;
+      padding-top: 4px;
+      border-top: 1px solid #e5e7eb;
+    }
+    .ip-section-label:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
     .ip-row {
       display: flex;
       align-items: flex-start;
@@ -389,8 +426,9 @@
       border-bottom: 1px solid #f1f3f5;
     }
     .ip-row:last-child { border-bottom: 0; padding-bottom: 0; }
-    .ip-key { flex: 0 1 48%; min-width: 0; color: var(--text-muted); font-weight: 600; overflow-wrap: anywhere; }
-    .ip-val { flex: 1 1 52%; min-width: 0; color: var(--text); text-align: right; overflow-wrap: anywhere; }
+    .ip-key { flex: 0 1 50%; min-width: 0; color: var(--text-muted); font-weight: 600; overflow-wrap: anywhere; }
+    .ip-val { flex: 1 1 50%; min-width: 0; color: var(--text); text-align: right; overflow-wrap: anywhere; }
+    .ip-tag { font-size: 9px; color: var(--text-muted); font-weight: 500; }
 
     #map-legend {
       position: absolute;
@@ -523,7 +561,10 @@
 
           <div class="filter-actions">
             <span id="match-summary">0 block groups</span>
-            <button id="reset-btn" type="button">Clear All</button>
+            <div class="filter-actions-btns">
+              <button id="open-totals-btn" type="button" title="Show Cumulative Data / Totals">Totals</button>
+              <button id="reset-btn" type="button">Clear All</button>
+            </div>
           </div>
         </div>
 
@@ -633,12 +674,30 @@
           <button id="spatial-clear-btn" type="button">Clear Area</button>
         </div>
 
-        <div id="inspector-panel" aria-label="Selected feature details">
+        <div id="inspector-panel" class="right-data-panel" aria-label="Selected block group details">
           <div class="ip-header">
-            <span id="inspector-title">Details</span>
-            <button id="inspector-close-btn" type="button" title="Close">&times;</button>
+            <div class="ip-title-wrap">
+              <span id="inspector-title" class="ip-title">Data for Block Group…</span>
+            </div>
+            <div class="ip-actions">
+              <button id="swap-to-totals-btn" class="ip-swap-btn" type="button" title="Swap to Cumulative Data / Totals">Totals</button>
+              <button id="inspector-close-btn" class="ip-close-btn" type="button" title="Close">&times;</button>
+            </div>
           </div>
-          <div id="inspector-body"></div>
+          <div id="inspector-body" class="ip-body"></div>
+        </div>
+
+        <div id="totals-panel" class="right-data-panel open" aria-label="Cumulative data totals">
+          <div class="ip-header">
+            <div class="ip-title-wrap">
+              <span class="ip-title">Cumulative Data / Totals</span>
+              <span id="totals-subtitle" class="ip-sub">All BGs</span>
+            </div>
+            <div class="ip-actions">
+              <button id="totals-close-btn" class="ip-close-btn" type="button" title="Close">&times;</button>
+            </div>
+          </div>
+          <div id="totals-body" class="ip-body"></div>
         </div>
 
         <div id="map-legend" aria-label="Map legend">
@@ -674,6 +733,19 @@
         "Very Low (VL)": "#9ca3af"
       };
       const NUMERIC_RAMP = ["#dbeafe", "#93c5fd", "#3b82f6", "#1d4ed8", "#1e3a8a"];
+
+      const EXCLUDED_TOTAL_FIELDS = new Set([
+        "GEO_ID", "GEOID", "GEOIDFQ", "NAME", "BG", "Tract", "County",
+        "Priority_Tier", "Rank", "Paying_Client_Fit_Rank", "Demand_LQ",
+        "__numVal", "__tierKey"
+      ]);
+      const POP_WEIGHTED_FIELDS = new Set([
+        "Pct_Working_Age", "Pct_Seniors_65p", "CT_Pct_Disability"
+      ]);
+      const HH_WEIGHTED_FIELDS = new Set([
+        "Pct_Owner", "Pct_Renter", "Pct_HH_100k_Plus", "Pct_HH_100k_Plus_Share",
+        "Pct_Multi_Unit_2p", "Pct_Single_Family", "Modeled_Dog_HH_Rate"
+      ]);
 
       const ICONS = {
         zoomIn: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>`,
@@ -758,6 +830,7 @@
       const tierMenu = document.getElementById("tier-menu");
       const fieldSelect = document.getElementById("field-select");
       const searchInput = document.getElementById("search-input");
+      const openTotalsBtn = document.getElementById("open-totals-btn");
       const resetBtn = document.getElementById("reset-btn");
       const directoryList = document.getElementById("directory-list");
       const statusCount = document.getElementById("status-count");
@@ -803,7 +876,12 @@
       const inspectorPanel = document.getElementById("inspector-panel");
       const inspectorTitle = document.getElementById("inspector-title");
       const inspectorBody = document.getElementById("inspector-body");
+      const swapToTotalsBtn = document.getElementById("swap-to-totals-btn");
       const inspectorCloseBtn = document.getElementById("inspector-close-btn");
+      const totalsPanel = document.getElementById("totals-panel");
+      const totalsSubtitle = document.getElementById("totals-subtitle");
+      const totalsBody = document.getElementById("totals-body");
+      const totalsCloseBtn = document.getElementById("totals-close-btn");
       const legendTitle = document.getElementById("legend-title");
       const legendBody = document.getElementById("legend-body");
       const coordReadout = document.getElementById("coord-readout");
@@ -816,6 +894,7 @@
 
       let allFeatures = [];
       let currentFiltered = [];
+      let totalsVisible = true;
       let selectedTiers = new Set(
         initialTierParam && initialTierParam !== "ALL"
           ? initialTierParam.split(",").map((s) => normalizeTier(s)).filter(Boolean)
@@ -879,23 +958,134 @@
         return val === null || val === undefined ? "" : String(val).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
       }
 
+      function showTotalsPanel() {
+        totalsVisible = true;
+        inspectorPanel.classList.remove("open");
+        totalsPanel.classList.add("open");
+        updateTotalsPanel();
+      }
+
       function openInspector(props) {
         if (!props) return;
         const titleParts = [props.BG, props.Tract ? `Tract ${props.Tract}` : null].filter(Boolean);
-        inspectorTitle.textContent = titleParts.length ? titleParts.join(" · ") : "Selected Feature";
+        inspectorTitle.textContent = titleParts.length
+          ? `Data for ${titleParts.join(" · ")}`
+          : "Data for Block Group";
         const entries = Object.entries(props).filter(([k]) => !k.startsWith("__"));
         inspectorBody.innerHTML = entries
           .map(([k, v]) =>
             `<div class="ip-row"><span class="ip-key">${escapeHtml(formatFieldLabel(k))}</span><span class="ip-val">${escapeHtml(v === "" || v == null ? "—" : v)}</span></div>`
           )
           .join("");
+        totalsPanel.classList.remove("open");
         inspectorPanel.classList.add("open");
       }
 
       function closeInspector() {
         inspectorPanel.classList.remove("open");
+        if (totalsVisible) {
+          totalsPanel.classList.add("open");
+          updateTotalsPanel();
+        }
       }
+
+      function closeTotalsPanel() {
+        totalsVisible = false;
+        totalsPanel.classList.remove("open");
+      }
+
       inspectorCloseBtn.addEventListener("click", closeInspector);
+      swapToTotalsBtn.addEventListener("click", showTotalsPanel);
+      totalsCloseBtn.addEventListener("click", closeTotalsPanel);
+      openTotalsBtn.addEventListener("click", showTotalsPanel);
+
+      function formatInt(n) {
+        return Math.round(n).toLocaleString("en-US");
+      }
+
+      function computeWeightedAvg(rows, field, weightField) {
+        let num = 0;
+        let den = 0;
+        rows.forEach((p) => {
+          const val = parseNumeric(p[field]);
+          if (!Number.isFinite(val)) return;
+          const w = parseNumeric(p[weightField]);
+          const weight = Number.isFinite(w) && w > 0 ? w : 1;
+          num += val * weight;
+          den += weight;
+        });
+        return den > 0 ? num / den : NaN;
+      }
+
+      function updateTotalsPanel() {
+        if (!totalsVisible) return;
+        const rows = currentFiltered.map((f) => f.properties || {});
+        const filterParts = [];
+        if (tractSelect.value !== "ALL") filterParts.push(`Tract ${tractSelect.value}`);
+        if (bgSelect.value !== "ALL") filterParts.push(bgSelect.value);
+        if (selectedTiers.size) filterParts.push([...selectedTiers].join(", "));
+        if (spatialBounds) filterParts.push("Area box");
+        const scopeLabel = filterParts.length ? filterParts.join(" · ") : "Entire Service Area";
+        totalsSubtitle.textContent = `${rows.length} BGs · ${scopeLabel}`;
+
+        if (!rows.length) {
+          totalsBody.innerHTML = `<div style="color:var(--text-muted);">No block groups in selection.</div>`;
+          return;
+        }
+
+        const allKeys = Array.from(
+          new Set(rows.flatMap((p) => Object.keys(p).filter((k) => !EXCLUDED_TOTAL_FIELDS.has(k))))
+        );
+
+        const sumKeys = [];
+        const avgKeys = [];
+
+        allKeys.forEach((k) => {
+          const lower = k.toLowerCase();
+          if (POP_WEIGHTED_FIELDS.has(k) || HH_WEIGHTED_FIELDS.has(k) || lower.startsWith("pct_") || lower.includes("rate")) {
+            avgKeys.push(k);
+          } else {
+            const hasNum = rows.some((p) => Number.isFinite(parseNumeric(p[k])));
+            if (hasNum) sumKeys.push(k);
+          }
+        });
+
+        const preferredSumOrder = [
+          "Total_Pop", "Working_Age_20_64", "Seniors_65p",
+          "Total_HH", "Occupied_Units", "Owner_Occupied", "Renter_Occupied",
+          "Total_Housing_Units", "Single_Family_Units", "Multi_Unit_2p", "Multi_Unit_10p",
+          "Estimated_Dog_HHs", "Est_100k_Plus_Dog_HHs"
+        ];
+        sumKeys.sort((a, b) => {
+          const ia = preferredSumOrder.indexOf(a);
+          const ib = preferredSumOrder.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          return a.localeCompare(b);
+        });
+
+        const sumHtml = sumKeys.map((k) => {
+          const total = rows.reduce((acc, p) => {
+            const n = parseNumeric(p[k]);
+            return Number.isFinite(n) ? acc + n : acc;
+          }, 0);
+          return `<div class="ip-row"><span class="ip-key">${escapeHtml(formatFieldLabel(k))}</span><span class="ip-val">${formatInt(total)}</span></div>`;
+        }).join("");
+
+        const avgHtml = avgKeys.map((k) => {
+          const weightField = POP_WEIGHTED_FIELDS.has(k) ? "Total_Pop" : "Total_HH";
+          const avg = computeWeightedAvg(rows, k, weightField);
+          const valStr = Number.isFinite(avg) ? `${avg.toFixed(1)}%` : "—";
+          return `<div class="ip-row"><span class="ip-key">${escapeHtml(formatFieldLabel(k))} <span class="ip-tag">(Wtd)</span></span><span class="ip-val">${valStr}</span></div>`;
+        }).join("");
+
+        totalsBody.innerHTML =
+          `<div class="ip-section-label">Totals (Counts)</div>` +
+          (sumHtml || `<div style="color:var(--text-muted);">None</div>`) +
+          `<div class="ip-section-label">Weighted Averages</div>` +
+          (avgHtml || `<div style="color:var(--text-muted);">None</div>`);
+      }
 
       function getFeatureBounds(feature) {
         const bounds = new maplibregl.LngLatBounds();
@@ -1793,9 +1983,6 @@
             populateTiers();
             applyFilters(false);
           });
-          const swatch = document.createElement("span");
-          swatch.className = "tier-swatch";
-          swatch.style.background = TIER_COLORS[t] || "#d1d5db";
           lbl.append(cb, document.createTextNode(t));
           tierMenu.appendChild(lbl);
         });
@@ -1937,6 +2124,7 @@
 
         statusCount.textContent = allFeatures.length ? `${allFeatures.length} BGs · ${formatFieldLabel(activeField)}` : "Loading...";
         matchSummary.textContent = `${currentFiltered.length} of ${allFeatures.length} shown`;
+        updateTotalsPanel();
         applyLayerStyles();
 
         if (fitMapBounds && currentFiltered.length) {
@@ -1971,7 +2159,8 @@
         if (geocodeMarker) { geocodeMarker.remove(); geocodeMarker = null; }
         activeFeatureId = null;
         spatialBounds = null;
-        closeInspector();
+        totalsVisible = true;
+        inspectorPanel.classList.remove("open");
         clearStoredColor(STORAGE_CITY_COLOR_KEY);
         clearStoredColor(STORAGE_ZIP_COLOR_KEY);
         citiesColor = DEFAULT_CITY_COLOR;
