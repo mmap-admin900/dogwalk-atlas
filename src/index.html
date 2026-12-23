@@ -156,11 +156,33 @@
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
       background: var(--surface);
-      padding: 8px;
+      padding: 6px 8px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 0;
     }
+    .version-box.open { gap: 6px; padding: 8px; }
+    .version-collapse-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      text-align: left;
+    }
+    .version-collapse-btn:hover { color: var(--text); }
+    .version-collapse-caret { font-size: 11px; flex-shrink: 0; }
+    .version-body { display: none; flex-direction: column; gap: 6px; }
+    .version-box.open .version-body { display: flex; }
     .version-top-row { display: flex; gap: 6px; align-items: center; }
     .version-top-row select { flex: 1; }
     .scope-toggle { display: flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; flex-shrink: 0; }
@@ -206,7 +228,8 @@
       color: #fff;
       cursor: pointer;
     }
-    #geocode-status { font-size: 11px; color: var(--text-muted); min-height: 14px; }
+    #geocode-status { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    #geocode-status:empty { display: none; }
     .filter-actions {
       display: flex;
       justify-content: space-between;
@@ -605,42 +628,46 @@
             <div id="geocode-status" aria-live="polite"></div>
           </div>
 
-          <hr class="lp-divider" />
-
           <div class="version-box" id="version-box">
-            <label>Saved Selection Versions (Overrides Filters)</label>
-            <div class="version-top-row">
-              <select id="version-select" aria-label="Saved version">
-                <option value="">Live Filters (No Saved Version)</option>
-              </select>
-              <div class="scope-toggle" role="group" aria-label="Pre-selection scope">
-                <button type="button" id="scope-bg-btn" class="active" title="Pre-select Block Groups (BG)">BG</button>
-                <button type="button" id="scope-ct-btn" title="Pre-select Census Tracts (CT)">CT</button>
+            <button type="button" class="version-collapse-btn" id="version-collapse-btn" aria-expanded="false">
+              <span>Saved Selection Versions</span>
+              <span id="version-collapse-caret" class="version-collapse-caret">&#9656;</span>
+            </button>
+
+            <div class="version-body" id="version-body">
+              <div class="version-top-row">
+                <select id="version-select" aria-label="Saved version">
+                  <option value="">Live Filters (No Saved Version)</option>
+                </select>
+                <div class="scope-toggle" role="group" aria-label="Pre-selection scope">
+                  <button type="button" id="scope-bg-btn" class="active" title="Pre-select Block Groups (BG)">BG</button>
+                  <button type="button" id="scope-ct-btn" title="Pre-select Census Tracts (CT)">CT</button>
+                </div>
               </div>
-            </div>
 
-            <div class="version-btn-row">
-              <button type="button" class="v-btn" id="capture-visible-btn">Capture Visible</button>
-              <button type="button" class="v-btn" id="toggle-edit-btn">Edit Draft</button>
-              <button type="button" class="v-btn" id="toggle-editor-btn">Save / Manage</button>
-              <button type="button" class="v-btn danger" id="delete-version-btn">Delete</button>
-            </div>
-
-            <div class="v-meta" id="version-meta">Scope: BG · No saved version active.</div>
-
-            <div class="version-editor" id="version-editor">
-              <input type="text" id="version-name-input" placeholder="Version name (e.g., Version 1)" />
-              <textarea id="version-notes-input" placeholder="Notes for this version..."></textarea>
               <div class="version-btn-row">
-                <button type="button" class="v-btn primary" id="save-version-btn">Save</button>
-                <button type="button" class="v-btn" id="save-as-version-btn">Save as New</button>
-                <button type="button" class="v-btn" id="add-visible-btn">+ Visible</button>
-                <button type="button" class="v-btn" id="remove-visible-btn">- Visible</button>
-                <button type="button" class="v-btn" id="undo-draft-btn">Undo</button>
-                <button type="button" class="v-btn" id="clear-draft-btn">Clear Draft</button>
-                <button type="button" class="v-btn" id="export-versions-btn">Export JSON</button>
-                <button type="button" class="v-btn" id="import-versions-btn">Import JSON</button>
-                <input type="file" id="import-versions-file" accept=".json,application/json" style="display:none;" />
+                <button type="button" class="v-btn" id="capture-visible-btn">Capture Visible</button>
+                <button type="button" class="v-btn" id="toggle-edit-btn">Edit Draft</button>
+                <button type="button" class="v-btn" id="toggle-editor-btn">Save / Manage</button>
+                <button type="button" class="v-btn danger" id="delete-version-btn">Delete</button>
+              </div>
+
+              <div class="v-meta" id="version-meta">Scope: BG · No saved version active.</div>
+
+              <div class="version-editor" id="version-editor">
+                <input type="text" id="version-name-input" placeholder="Version name (e.g., Version 1)" />
+                <textarea id="version-notes-input" placeholder="Notes for this version..."></textarea>
+                <div class="version-btn-row">
+                  <button type="button" class="v-btn primary" id="save-version-btn">Save</button>
+                  <button type="button" class="v-btn" id="save-as-version-btn">Save as New</button>
+                  <button type="button" class="v-btn" id="add-visible-btn">+ Visible</button>
+                  <button type="button" class="v-btn" id="remove-visible-btn">- Visible</button>
+                  <button type="button" class="v-btn" id="undo-draft-btn">Undo</button>
+                  <button type="button" class="v-btn" id="clear-draft-btn">Clear Draft</button>
+                  <button type="button" class="v-btn" id="export-versions-btn">Export JSON</button>
+                  <button type="button" class="v-btn" id="import-versions-btn">Import JSON</button>
+                  <input type="file" id="import-versions-file" accept=".json,application/json" style="display:none;" />
+                </div>
               </div>
             </div>
           </div>
@@ -959,6 +986,9 @@
       const geocodeInput = document.getElementById("geocode-input");
       const geocodeBtn = document.getElementById("geocode-btn");
       const geocodeStatus = document.getElementById("geocode-status");
+      const versionBox = document.getElementById("version-box");
+      const versionCollapseBtn = document.getElementById("version-collapse-btn");
+      const versionCollapseCaret = document.getElementById("version-collapse-caret");
       const versionSelect = document.getElementById("version-select");
       const scopeBgBtn = document.getElementById("scope-bg-btn");
       const scopeCtBtn = document.getElementById("scope-ct-btn");
@@ -1050,6 +1080,12 @@
       const spatialChip = document.getElementById("spatial-chip");
       const spatialChipText = document.getElementById("spatial-chip-text");
       const spatialClearBtn = document.getElementById("spatial-clear-btn");
+
+      versionCollapseBtn.addEventListener("click", () => {
+        const isOpen = versionBox.classList.toggle("open");
+        versionCollapseBtn.setAttribute("aria-expanded", String(isOpen));
+        versionCollapseCaret.innerHTML = isOpen ? "&#9662;" : "&#9656;";
+      });
 
       styleButtons.forEach((b) => b.classList.toggle("active", b.dataset.style === currentStyleKey));
 
@@ -1192,6 +1228,9 @@
       function setSelectionEditMode(active) {
         selectionEditMode = active;
         if (active) {
+          versionBox.classList.add("open");
+          versionCollapseBtn.setAttribute("aria-expanded", "true");
+          versionCollapseCaret.innerHTML = "&#9662;";
           const ver = getActiveVersion();
           if (ver && draftIds.size === 0) {
             draftScope = ver.scope;
@@ -1224,6 +1263,9 @@
         }
       });
       editBannerSaveBtn.addEventListener("click", () => {
+        versionBox.classList.add("open");
+        versionCollapseBtn.setAttribute("aria-expanded", "true");
+        versionCollapseCaret.innerHTML = "&#9662;";
         versionEditor.classList.add("open");
         if (sidebar.classList.contains("collapsed")) setSidebarCollapsed(false);
         const ver = getActiveVersion();
