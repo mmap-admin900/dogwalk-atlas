@@ -59,7 +59,7 @@
     .workspace { display: flex; flex: 1; min-height: 0; position: relative; }
 
     aside#sidebar {
-      width: 340px;
+      width: 348px;
       max-width: 100%;
       display: flex;
       flex-direction: column;
@@ -76,6 +76,8 @@
       flex-direction: column;
       gap: 9px;
       background: var(--surface-alt);
+      max-height: 62vh;
+      overflow-y: auto;
     }
     .controls label {
       font-size: 11px;
@@ -86,15 +88,17 @@
       text-transform: uppercase;
       letter-spacing: 0.03em;
     }
-    .controls select, .controls input[type="search"] {
+    .controls select, .controls input[type="search"], .controls input[type="text"], .controls textarea {
       width: 100%;
       padding: 6px 8px;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--text);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
       background: var(--surface);
+      font-family: inherit;
     }
+    .controls textarea { resize: vertical; min-height: 44px; }
     .controls select:disabled { background: #eceff3; color: #6b7280; cursor: not-allowed; }
     .control-row { display: flex; gap: 8px; }
     .control-row > div { flex: 1; }
@@ -148,6 +152,48 @@
     .tier-option:hover { background: #f0f4f8; }
     .tier-option input[type="checkbox"] { accent-color: var(--primary); cursor: pointer; }
 
+    .version-box {
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .version-top-row { display: flex; gap: 6px; align-items: center; }
+    .version-top-row select { flex: 1; }
+    .scope-toggle { display: flex; border: 1px solid var(--border-strong); border-radius: var(--radius); overflow: hidden; flex-shrink: 0; }
+    .scope-toggle button {
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border: none;
+      background: var(--surface);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .scope-toggle button.active { background: var(--primary); color: #fff; }
+    .version-btn-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .v-btn {
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .v-btn:hover { background: #e8f0fe; border-color: var(--primary); color: var(--primary); }
+    .v-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .v-btn.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+    .v-btn.danger { color: #b91c1c; border-color: #fca5a5; }
+    .v-btn.danger:hover { background: #fef2f2; }
+    .v-meta { font-size: 10px; color: var(--text-muted); line-height: 1.35; }
+    .version-editor { display: none; flex-direction: column; gap: 5px; padding-top: 5px; border-top: 1px solid #e5e7eb; }
+    .version-editor.open { display: flex; }
+
     .geocoder-row { display: flex; gap: 5px; }
     .geocoder-row input { flex: 1; }
     #geocode-btn {
@@ -196,6 +242,7 @@
     .dir-item { padding: 10px 12px; border-bottom: 1px solid #e5e7eb; cursor: pointer; }
     .dir-item:hover { background: #f0f4f8; }
     .dir-item.active { background: #dce8f7; border-left: 4px solid var(--primary); padding-left: 8px; }
+    .dir-item.draft-selected { background: #ecfdf5; border-left: 4px solid #0f766e; padding-left: 8px; }
     .dir-name { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
     .dir-addr { font-size: 12px; color: #374151; }
     .dir-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
@@ -288,6 +335,35 @@
     }
     #share-toast.visible { opacity: 1; }
 
+    #edit-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 16px;
+      background: #0f766e;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: var(--shadow-lg);
+    }
+    #edit-banner.visible { display: flex; }
+    #edit-banner button {
+      border: none;
+      background: rgba(255, 255, 255, 0.25);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
     #measure-panel {
       position: absolute;
       top: 56px;
@@ -356,7 +432,7 @@
       z-index: 4;
       display: none;
       flex-direction: column;
-      width: 226px;
+      width: 234px;
       background: rgba(255, 255, 255, 0.98);
       border: 1px solid var(--border-strong);
       border-radius: var(--radius);
@@ -406,6 +482,15 @@
       flex-direction: column;
       gap: 5px;
     }
+    .ip-notes-banner {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 3px;
+      padding: 5px 6px;
+      font-size: 10px;
+      color: #0c4a6e;
+      line-height: 1.35;
+    }
     .ip-section-label {
       font-size: 10px;
       font-weight: 700;
@@ -436,7 +521,7 @@
       bottom: 40px;
       z-index: 4;
       min-width: 170px;
-      max-width: 226px;
+      max-width: 234px;
       padding: 8px 10px;
       background: rgba(255, 255, 255, 0.96);
       border: 1px solid var(--border-strong);
@@ -447,6 +532,7 @@
     #map-legend h4 { font-size: 10px; font-weight: 700; margin-bottom: 6px; text-transform: uppercase; color: var(--text-muted); }
     .legend-row { display: flex; align-items: center; gap: 7px; margin-bottom: 4px; }
     .legend-swatch-poly { width: 14px; height: 12px; border-radius: 2px; border: 1px solid #374151; flex-shrink: 0; }
+    .legend-swatch-draft { width: 14px; height: 12px; border-radius: 2px; border: 2px solid #0f766e; background: rgba(15, 118, 110, 0.2); flex-shrink: 0; }
     .legend-swatch-city { width: 14px; height: 0; border-top: 2.5px solid #111827; flex-shrink: 0; }
     .legend-swatch-zip { width: 14px; height: 0; border-top: 2.5px dashed #d93025; flex-shrink: 0; }
     .legend-swatch-line { width: 14px; height: 0; border-top: 2.5px dashed #d93025; flex-shrink: 0; }
@@ -521,6 +607,42 @@
 
           <hr class="lp-divider" />
 
+          <div class="version-box" id="version-box">
+            <label>Saved Selection Versions (Overrides Filters)</label>
+            <div class="version-top-row">
+              <select id="version-select" aria-label="Saved version">
+                <option value="">Live Filters (No Saved Version)</option>
+              </select>
+              <div class="scope-toggle" role="group" aria-label="Pre-selection scope">
+                <button type="button" id="scope-bg-btn" class="active" title="Pre-select Block Groups (BG)">BG</button>
+                <button type="button" id="scope-ct-btn" title="Pre-select Census Tracts (CT)">CT</button>
+              </div>
+            </div>
+
+            <div class="version-btn-row">
+              <button type="button" class="v-btn" id="capture-visible-btn">Capture Visible</button>
+              <button type="button" class="v-btn" id="toggle-edit-btn">Edit Draft</button>
+              <button type="button" class="v-btn" id="toggle-editor-btn">Save / Manage</button>
+              <button type="button" class="v-btn danger" id="delete-version-btn">Delete</button>
+            </div>
+
+            <div class="v-meta" id="version-meta">Scope: BG · No saved version active.</div>
+
+            <div class="version-editor" id="version-editor">
+              <input type="text" id="version-name-input" placeholder="Version name (e.g., Version 1)" />
+              <textarea id="version-notes-input" placeholder="Notes for this version..."></textarea>
+              <div class="version-btn-row">
+                <button type="button" class="v-btn primary" id="save-version-btn">Save</button>
+                <button type="button" class="v-btn" id="save-as-version-btn">Save as New</button>
+                <button type="button" class="v-btn" id="add-visible-btn">+ Visible</button>
+                <button type="button" class="v-btn" id="remove-visible-btn">- Visible</button>
+                <button type="button" class="v-btn" id="undo-draft-btn">Undo</button>
+                <button type="button" class="v-btn" id="clear-draft-btn">Clear Draft</button>
+                <button type="button" class="v-btn" id="export-versions-btn">Export JSON</button>
+              </div>
+            </div>
+          </div>
+
           <div class="control-row">
             <div>
               <label for="tract-select">Tract</label>
@@ -574,6 +696,11 @@
       <div id="map-container">
         <div id="map"></div>
         <div id="share-toast" role="status" aria-live="polite">Link copied to clipboard</div>
+        <div id="edit-banner">
+          <span id="edit-banner-text">Editing Draft (BG): 0 selected</span>
+          <button type="button" id="edit-banner-save-btn">Save / Manage</button>
+          <button type="button" id="edit-banner-done-btn">Done</button>
+        </div>
 
         <div class="style-switcher" id="style-switcher">
           <button type="button" data-style="positron" class="active">Positron</button>
@@ -722,6 +849,7 @@
       const DEFAULT_ZIP_COLOR = "#d93025";
       const STORAGE_CITY_COLOR_KEY = "dw_cities_color";
       const STORAGE_ZIP_COLOR_KEY = "dw_zips_color";
+      const STORAGE_VERSIONS_KEY = "dw_selection_versions_v1";
       const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTg0fGvlmvs7TAvoFnXyK686S5JFLC3b45z2N2zUfFGj_DXjmfhbGgAWZMS4e9pkC-6Esa9kyA_Cgjb/pub?gid=1507893743&single=true&output=csv";
 
       const TIER_ORDER = ["Very High (VH)", "High (H)", "Moderate (Mod)", "Low", "Very Low (VL)"];
@@ -737,7 +865,7 @@
       const EXCLUDED_TOTAL_FIELDS = new Set([
         "GEO_ID", "GEOID", "GEOIDFQ", "NAME", "BG", "Tract", "County",
         "Priority_Tier", "Rank", "Paying_Client_Fit_Rank", "Demand_LQ",
-        "__numVal", "__tierKey"
+        "__numVal", "__tierKey", "__ctKey"
       ]);
       const POP_WEIGHTED_FIELDS = new Set([
         "Pct_Working_Age", "Pct_Seniors_65p", "CT_Pct_Disability"
@@ -800,6 +928,13 @@
         return m ? m[1] : s;
       }
 
+      function getCtKey(props) {
+        if (!props) return "";
+        const county = String(props.County || "").trim();
+        const tract = String(props.Tract || "").trim();
+        return tract ? `${county}|${tract}` : "";
+      }
+
       const initialStyle = STYLES[params.get("style")] ? params.get("style") : "positron";
       const initialTractParam = params.get("tract") || "ALL";
       const initialBgParam = params.get("bg") || "ALL";
@@ -822,6 +957,28 @@
       const geocodeInput = document.getElementById("geocode-input");
       const geocodeBtn = document.getElementById("geocode-btn");
       const geocodeStatus = document.getElementById("geocode-status");
+      const versionSelect = document.getElementById("version-select");
+      const scopeBgBtn = document.getElementById("scope-bg-btn");
+      const scopeCtBtn = document.getElementById("scope-ct-btn");
+      const captureVisibleBtn = document.getElementById("capture-visible-btn");
+      const toggleEditBtn = document.getElementById("toggle-edit-btn");
+      const toggleEditorBtn = document.getElementById("toggle-editor-btn");
+      const deleteVersionBtn = document.getElementById("delete-version-btn");
+      const versionMeta = document.getElementById("version-meta");
+      const versionEditor = document.getElementById("version-editor");
+      const versionNameInput = document.getElementById("version-name-input");
+      const versionNotesInput = document.getElementById("version-notes-input");
+      const saveVersionBtn = document.getElementById("save-version-btn");
+      const saveAsVersionBtn = document.getElementById("save-as-version-btn");
+      const addVisibleBtn = document.getElementById("add-visible-btn");
+      const removeVisibleBtn = document.getElementById("remove-visible-btn");
+      const undoDraftBtn = document.getElementById("undo-draft-btn");
+      const clearDraftBtn = document.getElementById("clear-draft-btn");
+      const exportVersionsBtn = document.getElementById("export-versions-btn");
+      const editBanner = document.getElementById("edit-banner");
+      const editBannerText = document.getElementById("edit-banner-text");
+      const editBannerSaveBtn = document.getElementById("edit-banner-save-btn");
+      const editBannerDoneBtn = document.getElementById("edit-banner-done-btn");
       const tractSelect = document.getElementById("tract-select");
       const bgSelect = document.getElementById("bg-select");
       const tierMultiselect = document.getElementById("tier-multiselect");
@@ -940,9 +1097,254 @@
       let showTractLabels = false;
       let showBgLabels = false;
 
+      // Selection & Version state
+      let savedVersions = loadVersions();
+      let activeVersionId = "";
+      let preselectScope = "BG"; // "BG" | "CT"
+      let draftScope = "BG";
+      let draftIds = new Set();
+      let draftUndoStack = [];
+      let selectionEditMode = false;
+
       colorCitiesInput.value = citiesColor;
       colorZipsInput.value = zipsColor;
       toggleZipsCb.checked = zipsVisible;
+
+      function loadVersions() {
+        try {
+          const raw = localStorage.getItem(STORAGE_VERSIONS_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+      }
+      function persistVersions() {
+        try { localStorage.setItem(STORAGE_VERSIONS_KEY, JSON.stringify(savedVersions)); } catch {}
+      }
+      function getActiveVersion() {
+        return savedVersions.find((v) => v.id === activeVersionId) || null;
+      }
+      function getFeatureKeyForScope(props, scope) {
+        return scope === "CT" ? getCtKey(props) : getFeatureId(props);
+      }
+
+      function updateScopeButtons() {
+        scopeBgBtn.classList.toggle("active", preselectScope === "BG");
+        scopeCtBtn.classList.toggle("active", preselectScope === "CT");
+      }
+
+      function updateVersionUI() {
+        const currentVal = activeVersionId;
+        versionSelect.innerHTML = '<option value="">Live Filters (No Saved Version)</option>';
+        savedVersions.forEach((v) => {
+          const opt = document.createElement("option");
+          opt.value = v.id;
+          opt.textContent = `${v.name} (${v.scope} · ${v.ids.length})`;
+          versionSelect.appendChild(opt);
+        });
+        versionSelect.value = currentVal;
+
+        const ver = getActiveVersion();
+        const editScope = selectionEditMode ? draftScope : preselectScope;
+        if (ver) {
+          const ts = new Date(ver.updatedAt || ver.createdAt || Date.now()).toLocaleString();
+          const matchedCount = allFeatures.filter((f) => ver.ids.includes(getFeatureKeyForScope(f.properties, ver.scope))).length;
+          versionMeta.textContent = `Viewing: ${ver.name} (${ver.scope}) · ${matchedCount}/${ver.ids.length} matched · Updated ${ts}${ver.notes ? " — " + ver.notes : ""}`;
+        } else {
+          versionMeta.textContent = `Pre-select Scope: ${preselectScope} · Draft (${draftScope}): ${draftIds.size} selected`;
+        }
+
+        toggleEditBtn.classList.toggle("active", selectionEditMode);
+        toggleEditBtn.textContent = selectionEditMode ? "Editing Draft" : "Edit Draft";
+        editBanner.classList.toggle("visible", selectionEditMode);
+        if (selectionEditMode) {
+          editBannerText.textContent = `Editing Draft (${editScope}): ${draftIds.size} selected`;
+        }
+        updateDraftLayer();
+      }
+
+      function pushDraftUndo() {
+        draftUndoStack.push({ scope: draftScope, ids: [...draftIds] });
+        if (draftUndoStack.length > 30) draftUndoStack.shift();
+      }
+
+      function setPreselectScope(nextScope) {
+        if (preselectScope === nextScope) return;
+        if (selectionEditMode && draftIds.size > 0 && draftScope !== nextScope) {
+          const ok = window.confirm(`Switch pre-selection to ${nextScope}? Current unsaved ${draftScope} draft (${draftIds.size}) will be cleared.`);
+          if (!ok) return;
+          draftIds.clear();
+          draftUndoStack = [];
+        }
+        preselectScope = nextScope;
+        if (!selectionEditMode) draftScope = nextScope;
+        updateScopeButtons();
+        updateVersionUI();
+      }
+
+      scopeBgBtn.addEventListener("click", () => setPreselectScope("BG"));
+      scopeCtBtn.addEventListener("click", () => setPreselectScope("CT"));
+
+      function setSelectionEditMode(active) {
+        selectionEditMode = active;
+        if (active) {
+          const ver = getActiveVersion();
+          if (ver && draftIds.size === 0) {
+            draftScope = ver.scope;
+            draftIds = new Set(ver.ids);
+          } else {
+            draftScope = preselectScope;
+          }
+          map.getCanvas().style.cursor = "crosshair";
+          showToast(`Click polygons to add/remove ${draftScope} draft items`);
+        } else {
+          map.getCanvas().style.cursor = "";
+        }
+        updateVersionUI();
+      }
+
+      toggleEditBtn.addEventListener("click", () => setSelectionEditMode(!selectionEditMode));
+      editBannerDoneBtn.addEventListener("click", () => setSelectionEditMode(false));
+      toggleEditorBtn.addEventListener("click", () => {
+        const open = !versionEditor.classList.contains("open");
+        versionEditor.classList.toggle("open", open);
+        if (open) {
+          const ver = getActiveVersion();
+          versionNameInput.value = ver ? ver.name : `Version ${savedVersions.length + 1}`;
+          versionNotesInput.value = ver ? (ver.notes || "") : "";
+        }
+      });
+      editBannerSaveBtn.addEventListener("click", () => {
+        versionEditor.classList.add("open");
+        if (sidebar.classList.contains("collapsed")) setSidebarCollapsed(false);
+        const ver = getActiveVersion();
+        versionNameInput.value = ver ? ver.name : `Version ${savedVersions.length + 1}`;
+        versionNotesInput.value = ver ? (ver.notes || "") : "";
+      });
+
+      captureVisibleBtn.addEventListener("click", () => {
+        pushDraftUndo();
+        draftScope = preselectScope;
+        draftIds = new Set(
+          currentFiltered.map((f) => getFeatureKeyForScope(f.properties, draftScope)).filter(Boolean)
+        );
+        versionEditor.classList.add("open");
+        if (!versionNameInput.value.trim()) versionNameInput.value = `Version ${savedVersions.length + 1}`;
+        showToast(`Captured ${draftIds.size} ${draftScope} items into draft`);
+        updateVersionUI();
+        renderDirectoryList();
+      });
+
+      addVisibleBtn.addEventListener("click", () => {
+        pushDraftUndo();
+        currentFiltered.forEach((f) => {
+          const k = getFeatureKeyForScope(f.properties, draftScope);
+          if (k) draftIds.add(k);
+        });
+        updateVersionUI();
+        renderDirectoryList();
+      });
+
+      removeVisibleBtn.addEventListener("click", () => {
+        pushDraftUndo();
+        currentFiltered.forEach((f) => {
+          const k = getFeatureKeyForScope(f.properties, draftScope);
+          if (k) draftIds.delete(k);
+        });
+        updateVersionUI();
+        renderDirectoryList();
+      });
+
+      undoDraftBtn.addEventListener("click", () => {
+        const prev = draftUndoStack.pop();
+        if (!prev) return;
+        draftScope = prev.scope;
+        draftIds = new Set(prev.ids);
+        updateVersionUI();
+        renderDirectoryList();
+      });
+
+      clearDraftBtn.addEventListener("click", () => {
+        pushDraftUndo();
+        draftIds.clear();
+        updateVersionUI();
+        renderDirectoryList();
+      });
+
+      function saveVersionRecord(asNew) {
+        const name = (versionNameInput.value || "").trim() || `Version ${savedVersions.length + 1}`;
+        const notes = (versionNotesInput.value || "").trim();
+        const nowIso = new Date().toISOString();
+        const ids = [...draftIds];
+
+        if (!asNew && activeVersionId) {
+          const idx = savedVersions.findIndex((v) => v.id === activeVersionId);
+          if (idx !== -1) {
+            savedVersions[idx] = {
+              ...savedVersions[idx],
+              name,
+              notes,
+              scope: draftScope,
+              ids,
+              updatedAt: nowIso
+            };
+            persistVersions();
+            updateVersionUI();
+            applyFilters(false);
+            showToast(`Saved ${name}`);
+            return;
+          }
+        }
+
+        const newVer = {
+          id: `ver_${Date.now()}`,
+          name,
+          notes,
+          scope: draftScope,
+          ids,
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+        savedVersions.unshift(newVer);
+        activeVersionId = newVer.id;
+        persistVersions();
+        updateVersionUI();
+        applyFilters(false);
+        showToast(`Created ${name}`);
+      }
+
+      saveVersionBtn.addEventListener("click", () => saveVersionRecord(false));
+      saveAsVersionBtn.addEventListener("click", () => saveVersionRecord(true));
+
+      deleteVersionBtn.addEventListener("click", () => {
+        const ver = getActiveVersion();
+        if (!ver) { showToast("Select a saved version to delete"); return; }
+        if (!window.confirm(`Delete "${ver.name}"?`)) return;
+        savedVersions = savedVersions.filter((v) => v.id !== ver.id);
+        activeVersionId = "";
+        persistVersions();
+        updateVersionUI();
+        applyFilters(false);
+        showToast(`Deleted ${ver.name}`);
+      });
+
+      exportVersionsBtn.addEventListener("click", () => {
+        triggerDownload("selection-versions.json", JSON.stringify(savedVersions, null, 2), "application/json");
+      });
+
+      versionSelect.addEventListener("change", () => {
+        activeVersionId = versionSelect.value;
+        const ver = getActiveVersion();
+        if (ver) {
+          preselectScope = ver.scope;
+          draftScope = ver.scope;
+          draftIds = new Set(ver.ids);
+          versionNameInput.value = ver.name;
+          versionNotesInput.value = ver.notes || "";
+          updateScopeButtons();
+        }
+        updateVersionUI();
+        applyFilters(false);
+      });
 
       function getFeatureId(p) { return (p && (p.GEO_ID || p.GEOID || p.id)) || ""; }
       function parseNumeric(val) {
@@ -1019,12 +1421,17 @@
 
       function updateTotalsPanel() {
         if (!totalsVisible) return;
+        const ver = getActiveVersion();
         const rows = currentFiltered.map((f) => f.properties || {});
         const filterParts = [];
-        if (tractSelect.value !== "ALL") filterParts.push(`Tract ${tractSelect.value}`);
-        if (bgSelect.value !== "ALL") filterParts.push(bgSelect.value);
-        if (selectedTiers.size) filterParts.push([...selectedTiers].join(", "));
-        if (spatialBounds) filterParts.push("Area box");
+        if (ver) {
+          filterParts.push(`${ver.name} (${ver.scope})`);
+        } else {
+          if (tractSelect.value !== "ALL") filterParts.push(`Tract ${tractSelect.value}`);
+          if (bgSelect.value !== "ALL") filterParts.push(bgSelect.value);
+          if (selectedTiers.size) filterParts.push([...selectedTiers].join(", "));
+          if (spatialBounds) filterParts.push("Area box");
+        }
         const scopeLabel = filterParts.length ? filterParts.join(" · ") : "Entire Service Area";
         totalsSubtitle.textContent = `${rows.length} BGs · ${scopeLabel}`;
 
@@ -1065,6 +1472,20 @@
           return a.localeCompare(b);
         });
 
+        // Deduplicate tract-level disability rate when viewing CT-level selection
+        const dedupRowsForField = (field) => {
+          if (ver && ver.scope === "CT" && field === "CT_Pct_Disability") {
+            const seen = new Set();
+            return rows.filter((p) => {
+              const k = p.__ctKey || getCtKey(p);
+              if (!k || seen.has(k)) return false;
+              seen.add(k);
+              return true;
+            });
+          }
+          return rows;
+        };
+
         const sumHtml = sumKeys.map((k) => {
           const total = rows.reduce((acc, p) => {
             const n = parseNumeric(p[k]);
@@ -1075,12 +1496,17 @@
 
         const avgHtml = avgKeys.map((k) => {
           const weightField = POP_WEIGHTED_FIELDS.has(k) ? "Total_Pop" : "Total_HH";
-          const avg = computeWeightedAvg(rows, k, weightField);
+          const avg = computeWeightedAvg(dedupRowsForField(k), k, weightField);
           const valStr = Number.isFinite(avg) ? `${avg.toFixed(1)}%` : "—";
           return `<div class="ip-row"><span class="ip-key">${escapeHtml(formatFieldLabel(k))} <span class="ip-tag">(Wtd)</span></span><span class="ip-val">${valStr}</span></div>`;
         }).join("");
 
+        const notesHtml = ver && ver.notes
+          ? `<div class="ip-notes-banner"><strong>${escapeHtml(ver.name)}:</strong> ${escapeHtml(ver.notes)}</div>`
+          : "";
+
         totalsBody.innerHTML =
+          notesHtml +
           `<div class="ip-section-label">Totals (Counts)</div>` +
           (sumHtml || `<div style="color:var(--text-muted);">None</div>`) +
           `<div class="ip-section-label">Weighted Averages</div>` +
@@ -1222,6 +1648,7 @@
         const next = new URLSearchParams();
         if (isEmbed) next.set("embed", "1");
         if (currentStyleKey !== "positron") next.set("style", currentStyleKey);
+        if (activeVersionId) next.set("ver", activeVersionId);
         if (tractSelect.value && tractSelect.value !== "ALL") next.set("tract", tractSelect.value);
         if (bgSelect.value && bgSelect.value !== "ALL") next.set("bg", bgSelect.value);
         if (selectedTiers.size) next.set("tier", [...selectedTiers].join(","));
@@ -1586,11 +2013,20 @@
             }
           }
         }
+        if (selectionEditMode || draftIds.size > 0) {
+          rows.push(`<div class="legend-row"><span class="legend-swatch-draft"></span><span>Draft (${draftScope}: ${draftIds.size})</span></div>`);
+        }
         if (citiesVisible) rows.push(`<div class="legend-row"><span class="legend-swatch-city" style="border-top-color:${citiesColor};opacity:${citiesOpacity};"></span><span>City Boundary (${citiesFC.features.length})</span></div>`);
         if (zipsVisible) rows.push(`<div class="legend-row"><span class="legend-swatch-zip" style="border-top-color:${zipsColor};opacity:${zipsOpacity};"></span><span>ZIP Code (${zipsFC.features.length})</span></div>`);
         if (measureVisible && measurePoints.length >= 2) rows.push(`<div class="legend-row"><span class="legend-swatch-line"></span><span>Distance Line</span></div>`);
         if (measureVisible && radiusCenter && measureRadiusMiles > 0) rows.push(`<div class="legend-row"><span class="legend-swatch-radius"></span><span>Radius (${measureRadiusMiles} mi)</span></div>`);
         legendBody.innerHTML = rows.join("") || `<div style="color:#6b7280;">No active layers</div>`;
+      }
+
+      function updateDraftLayer() {
+        if (!map.getSource("draft-selection")) return;
+        const draftFeatures = allFeatures.filter((f) => draftIds.has(getFeatureKeyForScope(f.properties, draftScope)));
+        map.getSource("draft-selection").setData({ type: "FeatureCollection", features: draftFeatures });
       }
 
       function applyLayerStyles() {
@@ -1611,6 +2047,10 @@
           map.setLayoutProperty("bg-outline", "visibility", bgsVisible ? "visible" : "none");
           map.setPaintProperty("bg-outline", "line-opacity", Math.min(1, Number(bgsOpacity) + 0.25));
         }
+
+        const dVis = (selectionEditMode || draftIds.size > 0) && bgsVisible ? "visible" : "none";
+        if (map.getLayer("draft-fill")) map.setLayoutProperty("draft-fill", "visibility", dVis);
+        if (map.getLayer("draft-outline")) map.setLayoutProperty("draft-outline", "visibility", dVis);
 
         const cVis = citiesVisible ? "visible" : "none";
         if (map.getLayer("cities-outline")) {
@@ -1802,6 +2242,16 @@
         ].filter(Boolean).join("<br>");
       }
 
+      function toggleDraftFeature(props) {
+        const key = getFeatureKeyForScope(props, draftScope);
+        if (!key) return;
+        pushDraftUndo();
+        if (draftIds.has(key)) draftIds.delete(key);
+        else draftIds.add(key);
+        updateVersionUI();
+        renderDirectoryList();
+      }
+
       let layerEventsBound = false;
       function bindLayerInteractions() {
         if (layerEventsBound) return;
@@ -1809,12 +2259,16 @@
         map.on("click", "bg-fill", (e) => {
           if (measureMode || boxSelectMode || contextZoomMode) return;
           const f = e.features[0];
+          if (selectionEditMode) {
+            toggleDraftFeature(f.properties || {});
+            return;
+          }
           highlightSidebarItem(getFeatureId(f.properties), true);
           openInspector(f.properties);
           if (activePopup) activePopup.remove();
           activePopup = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(buildPopupHtml(f.properties, e.lngLat)).addTo(map);
         });
-        map.on("mouseenter", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseenter", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = selectionEditMode ? "crosshair" : "pointer"; });
         map.on("mouseleave", "bg-fill", () => { if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = ""; });
       }
 
@@ -1840,6 +2294,13 @@
         } else {
           map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
         }
+
+        if (!map.getSource("draft-selection")) {
+          map.addSource("draft-selection", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          map.addLayer({ id: "draft-fill", type: "fill", source: "draft-selection", paint: { "fill-color": "#0f766e", "fill-opacity": 0.16 } });
+          map.addLayer({ id: "draft-outline", type: "line", source: "draft-selection", paint: { "line-color": "#0f766e", "line-width": 2.4 } });
+        }
+        updateDraftLayer();
 
         if (!map.getSource("cities")) {
           map.addSource("cities", { type: "geojson", data: citiesFC });
@@ -1903,6 +2364,7 @@
         upsertLabelLayer("tract-labels", "tracts-label", tractLabelsFC, bgsVisible && showTractLabels, "#374151", 10, 11);
         upsertLabelLayer("bg-labels", "bgs-label", bgLabelsFC, bgsVisible && showBgLabels, "#1f2937", 9, 12);
 
+        if (map.getLayer("draft-outline")) map.moveLayer("draft-outline");
         if (map.getLayer("cities-outline")) map.moveLayer("cities-outline");
         if (map.getLayer("zips-outline")) map.moveLayer("zips-outline");
         ["cities-label", "zips-label", "tracts-label", "bgs-label"].forEach((id) => {
@@ -2004,7 +2466,7 @@
       });
 
       function populateFieldSelect(headers) {
-        const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal", "__tierKey"]);
+        const skip = new Set(["GEO_ID", "BG", "Tract", "County", "__numVal", "__tierKey", "__ctKey"]);
         const fields = headers.filter((h) => h && !skip.has(h));
 
         const groups = {
@@ -2067,6 +2529,37 @@
           if (match && scrollIntoView) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
         });
       }
+
+      function renderDirectoryList() {
+        directoryList.innerHTML = "";
+        if (!currentFiltered.length) {
+          const li = document.createElement("li"); li.className = "empty-msg";
+          li.textContent = allFeatures.length ? "No matching block groups." : "Loading live Block Group data...";
+          directoryList.appendChild(li);
+          return;
+        }
+        currentFiltered.forEach((f) => {
+          const p = f.properties || {}, fid = getFeatureId(p);
+          const inDraft = draftIds.has(getFeatureKeyForScope(p, draftScope));
+          const li = document.createElement("li");
+          li.className = "dir-item" + (fid === activeFeatureId ? " active" : "") + (inDraft ? " draft-selected" : "");
+          li.dataset.id = fid;
+          const fieldLine = activeField === NO_DATA_FIELD
+            ? "No Data (Unshaded)"
+            : `${escapeHtml(formatFieldLabel(activeField))}: ${escapeHtml(p[activeField] ?? "—")}`;
+          const draftTag = inDraft ? ` · [Draft ${draftScope}]` : "";
+          li.innerHTML = `<div class="dir-name">${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}${escapeHtml(draftTag)}</div><div class="dir-addr">${fieldLine}</div><div class="dir-meta">HH: ${escapeHtml(p.Total_HH || "—")} &middot; Est. Dog HHs: ${escapeHtml(p.Estimated_Dog_HHs || "—")}</div>`;
+          li.addEventListener("click", () => {
+            if (selectionEditMode) {
+              toggleDraftFeature(p);
+            } else {
+              focusFeature(f);
+            }
+          });
+          directoryList.appendChild(li);
+        });
+      }
+
       function focusFeature(feature) {
         const b = getFeatureBounds(feature), center = b.getCenter();
         highlightSidebarItem(getFeatureId(feature.properties), false);
@@ -2078,52 +2571,46 @@
       }
 
       function applyFilters(fitMapBounds) {
-        const selTract = tractSelect.value, selBg = bgSelect.value, query = searchInput.value.trim().toLowerCase();
+        const ver = getActiveVersion();
         attachNumericValues();
-        currentFiltered = allFeatures.filter((f) => {
-          const p = f.properties || {};
-          if (selTract !== "ALL" && String(p.Tract) !== selTract) return false;
-          if (selBg !== "ALL" && String(p.BG) !== selBg) return false;
-          if (selectedTiers.size && !selectedTiers.has(p.Priority_Tier)) return false;
-          if (query) {
-            const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier, activeField === NO_DATA_FIELD ? "" : p[activeField]].filter(Boolean).join(" ").toLowerCase();
-            if (!hay.includes(query)) return false;
-          }
-          if (spatialBounds) {
-            const c = getFeatureBounds(f).getCenter();
-            if (c.lng < spatialBounds.minLng || c.lng > spatialBounds.maxLng || c.lat < spatialBounds.minLat || c.lat > spatialBounds.maxLat) return false;
-          }
-          return true;
-        });
+
+        if (ver) {
+          const idSet = new Set(ver.ids);
+          currentFiltered = allFeatures.filter((f) => idSet.has(getFeatureKeyForScope(f.properties, ver.scope)));
+          spatialChip.classList.remove("visible");
+        } else {
+          const selTract = tractSelect.value, selBg = bgSelect.value, query = searchInput.value.trim().toLowerCase();
+          currentFiltered = allFeatures.filter((f) => {
+            const p = f.properties || {};
+            if (selTract !== "ALL" && String(p.Tract) !== selTract) return false;
+            if (selBg !== "ALL" && String(p.BG) !== selBg) return false;
+            if (selectedTiers.size && !selectedTiers.has(p.Priority_Tier)) return false;
+            if (query) {
+              const hay = [p.GEO_ID, p.BG, p.Tract, p.Priority_Tier, activeField === NO_DATA_FIELD ? "" : p[activeField]].filter(Boolean).join(" ").toLowerCase();
+              if (!hay.includes(query)) return false;
+            }
+            if (spatialBounds) {
+              const c = getFeatureBounds(f).getCenter();
+              if (c.lng < spatialBounds.minLng || c.lng > spatialBounds.maxLng || c.lat < spatialBounds.minLat || c.lat > spatialBounds.maxLat) return false;
+            }
+            return true;
+          });
+          spatialChip.classList.toggle("visible", Boolean(spatialBounds));
+          if (spatialBounds) spatialChipText.textContent = `Area filter: ${currentFiltered.length} block groups`;
+        }
 
         buildLabelCollections();
         if (map.getSource("blockgroups")) map.getSource("blockgroups").setData({ type: "FeatureCollection", features: currentFiltered });
         if (map.getSource("bg-labels")) map.getSource("bg-labels").setData(bgLabelsFC);
-        spatialChip.classList.toggle("visible", Boolean(spatialBounds));
-        if (spatialBounds) spatialChipText.textContent = `Area filter: ${currentFiltered.length} block groups`;
 
-        directoryList.innerHTML = "";
-        if (!currentFiltered.length) {
-          const li = document.createElement("li"); li.className = "empty-msg";
-          li.textContent = allFeatures.length ? "No matching block groups." : "Loading live Block Group data...";
-          directoryList.appendChild(li);
-        } else {
-          currentFiltered.forEach((f) => {
-            const p = f.properties || {}, fid = getFeatureId(p);
-            const li = document.createElement("li");
-            li.className = "dir-item" + (fid === activeFeatureId ? " active" : "");
-            li.dataset.id = fid;
-            const fieldLine = activeField === NO_DATA_FIELD
-              ? "No Data (Unshaded)"
-              : `${escapeHtml(formatFieldLabel(activeField))}: ${escapeHtml(p[activeField] ?? "—")}`;
-            li.innerHTML = `<div class="dir-name">${escapeHtml(p.BG)} &middot; Tract ${escapeHtml(p.Tract)}</div><div class="dir-addr">${fieldLine}</div><div class="dir-meta">HH: ${escapeHtml(p.Total_HH || "—")} &middot; Est. Dog HHs: ${escapeHtml(p.Estimated_Dog_HHs || "—")}</div>`;
-            li.addEventListener("click", () => focusFeature(f));
-            directoryList.appendChild(li);
-          });
-        }
+        renderDirectoryList();
 
-        statusCount.textContent = allFeatures.length ? `${allFeatures.length} BGs · ${formatFieldLabel(activeField)}` : "Loading...";
-        matchSummary.textContent = `${currentFiltered.length} of ${allFeatures.length} shown`;
+        statusCount.textContent = allFeatures.length
+          ? (ver ? `${ver.name} · ${currentFiltered.length} BGs` : `${allFeatures.length} BGs · ${formatFieldLabel(activeField)}`)
+          : "Loading...";
+        matchSummary.textContent = ver
+          ? `${currentFiltered.length} in ${ver.name}`
+          : `${currentFiltered.length} of ${allFeatures.length} shown`;
         updateTotalsPanel();
         applyLayerStyles();
 
@@ -2135,8 +2622,8 @@
         syncUrlState();
       }
 
-      tractSelect.addEventListener("change", () => { populateBGs(tractSelect.value); applyFilters(true); });
-      bgSelect.addEventListener("change", () => applyFilters(true));
+      tractSelect.addEventListener("change", () => { activeVersionId = ""; updateVersionUI(); populateBGs(tractSelect.value); applyFilters(true); });
+      bgSelect.addEventListener("change", () => { activeVersionId = ""; updateVersionUI(); applyFilters(true); });
       fieldSelect.addEventListener("change", () => {
         activeField = fieldSelect.value;
         applyFilters(false);
@@ -2145,8 +2632,10 @@
         }
         applyLayerStyles();
       });
-      searchInput.addEventListener("input", () => applyFilters(false));
+      searchInput.addEventListener("input", () => { activeVersionId = ""; updateVersionUI(); applyFilters(false); });
       resetBtn.addEventListener("click", () => {
+        activeVersionId = "";
+        selectionEditMode = false;
         tractSelect.value = "ALL";
         populateBGs("ALL");
         selectedTiers.clear();
@@ -2167,6 +2656,7 @@
         zipsColor = DEFAULT_ZIP_COLOR;
         colorCitiesInput.value = citiesColor;
         colorZipsInput.value = zipsColor;
+        updateVersionUI();
         applyFilters(false);
         fitToAllData();
       });
@@ -2241,7 +2731,8 @@
               const normalizedAttrs = {
                 ...attrs,
                 Priority_Tier: tier,
-                __tierKey: tierToKey(tier)
+                __tierKey: tierToKey(tier),
+                __ctKey: getCtKey(attrs)
               };
               return { type: "Feature", geometry: f.geometry, properties: normalizedAttrs };
             })
@@ -2252,6 +2743,17 @@
           if (initialBgParam !== "ALL") bgSelect.value = initialBgParam;
           populateTiers();
           if (initialQueryParam) searchInput.value = initialQueryParam;
+
+          const verParam = params.get("ver");
+          if (verParam && savedVersions.some((v) => v.id === verParam)) {
+            activeVersionId = verParam;
+            const ver = getActiveVersion();
+            preselectScope = ver.scope;
+            draftScope = ver.scope;
+            draftIds = new Set(ver.ids);
+            updateScopeButtons();
+          }
+          updateVersionUI();
         } catch (err) {
           console.error("Block groups/CSV init error:", err);
           statusCount.textContent = "Error loading live data";
