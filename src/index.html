@@ -2371,14 +2371,33 @@
         ].filter(Boolean).join("<br>");
       }
 
-      function toggleDraftFeature(props) {
-        const key = getFeatureKeyForScope(props, draftScope);
+function toggleDraftFeature(props) {
+        const ver = getActiveVersion();
+        const targetScope = ver ? ver.scope : draftScope;
+        const rawKey = getFeatureKeyForScope(props, targetScope);
+        const normKey = normalizeIdKey(rawKey);
+        const key = draftIds.has(rawKey) ? rawKey : (draftIds.has(normKey) ? normKey : rawKey);
         if (!key) return;
+
         pushDraftUndo();
-        if (draftIds.has(key)) draftIds.delete(key);
-        else draftIds.add(key);
+        draftScope = targetScope;
+
+        if (draftIds.has(key)) {
+          draftIds.delete(key);
+          draftIds.delete(normKey);
+        } else {
+          draftIds.add(key);
+        }
+
+        if (ver) {
+          ver.ids = [...draftIds];
+          ver.scope = targetScope;
+          ver.updatedAt = new Date().toISOString();
+          persistVersions();
+        }
+
         updateVersionUI();
-        renderDirectoryList();
+        applyFilters(false);
         applyLayerStyles();
       }
 
@@ -2387,12 +2406,15 @@
         if (layerEventsBound) return;
         layerEventsBound = true;
 
-        map.on("click", "bg-hit", (e) => {
+        const handleMapDraftClick = (e) => {
           if (measureMode || boxSelectMode || contextZoomMode || !selectionEditMode) return;
           const f = e.features && e.features[0];
           if (!f) return;
           toggleDraftFeature(f.properties || {});
-        });
+        };
+
+        map.on("click", "bg-hit", handleMapDraftClick);
+        map.on("click", "draft-fill", handleMapDraftClick);
 
         map.on("click", "bg-fill", (e) => {
           if (measureMode || boxSelectMode || contextZoomMode) return;
@@ -2408,7 +2430,7 @@
           activePopup = new maplibregl.Popup().setLngLat(e.lngLat).setHTML(buildPopupHtml(f.properties, e.lngLat)).addTo(map);
         });
 
-        ["bg-hit", "bg-fill"].forEach((layerId) => {
+        ["bg-hit", "draft-fill", "bg-fill"].forEach((layerId) => {
           map.on("mouseenter", layerId, () => {
             if (!measureMode && !boxSelectMode) map.getCanvas().style.cursor = selectionEditMode ? "crosshair" : "pointer";
           });
